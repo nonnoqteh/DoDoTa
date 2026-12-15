@@ -362,6 +362,10 @@
       }
       if (Object.entries(vals).some(([k, v]) => numericFields.includes(k) && (!Number.isFinite(v) || (k !== 'balance' && v < 0)))) { notify(t.badNum, true); return; }
       if (key === 'budgets' && !vals.categoryId) { notify(t.needCat, true); return; }
+      if (key === 'budgets' && arr('budgets').some(b => b.categoryId === vals.categoryId && b !== old)) {
+        notify(lang() === 'en' ? 'A budget for this category already exists.' : 'برای این دسته‌بندی قبلاً بودجه ثبت شده است.', true);
+        return;
+      }
       if (key === 'installments' && vals.paid > vals.count) { notify(t.badPaid, true); return; }
       if (old) Object.assign(old, vals);
       else arr(key).push({ id: uid(), ...vals });
@@ -503,7 +507,7 @@
     const sub = (inv.items || []).reduce((s, it) => s + it.qty * it.price, 0);
     const total = Math.max(0, sub - (Number(inv.discount) || 0));
     const modal = document.createElement('div');
-    modal.className = 'overlay open'; modal.style.zIndex = '1200';
+    modal.className = 'overlay open print-modal'; modal.style.zIndex = '1200';
     modal.innerHTML = `<div class="modal finance-editor"><div class="modal-head no-print"><h3>${esc(t.invNum)}: ${esc(inv.number)}</h3><div style="display:flex;gap:6px"><button class="btn primary" id="doPrintInv">${esc(t.printInv)}</button><button class="icon-btn" data-x>×</button></div></div>
       <div style="padding:8px 0">
         <p><strong>${esc(t.invNum)}:</strong> ${esc(inv.number)} · <strong>${esc(t.fields.date)}:</strong> ${esc(fmtDate(inv.date))}</p>
@@ -869,7 +873,7 @@
       e.preventDefault();
       const raw = modal.querySelector('#pinSetInput').value.trim();
       const pin = raw.replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
-      if (!/^\d{4,12}$/.test(pin)) { modal.querySelector('#pinSetErr').textContent = 'رمز باید ۴ تا ۱۲ رقم باشد.'; return; }
+      if (!/^\d{4,12}$/.test(pin)) { modal.querySelector('#pinSetErr').textContent = lang() === 'en' ? 'PIN must be 4 to 12 digits.' : 'رمز باید ۴ تا ۱۲ رقم باشد.'; return; }
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
       const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 120000, hash: 'SHA-256' }, key, 256);

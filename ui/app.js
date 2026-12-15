@@ -322,15 +322,18 @@
     const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); };
     setTimeout(close, opts.action ? 5000 : 2600);
   }
+  let confirmResolve = null;
   function confirmBox(title, text, buttons) {
     return new Promise(res => {
+      if (confirmResolve) confirmResolve(false);
+      confirmResolve = res;
       $('#cfTitle').textContent = title;
       $('#cfText').textContent = text;
       const box = $('#cfButtons'); box.innerHTML = '<div class="spacer"></div>';
       buttons.forEach(b => {
         const el = document.createElement('button');
         el.className = 'btn ' + (b.cls || 'soft'); el.textContent = b.label;
-        el.onclick = () => { closeModal('#confirmModal'); res(b.value); };
+        el.onclick = () => { const fn = confirmResolve; confirmResolve = null; closeModal('#confirmModal'); fn && fn(b.value); };
         box.appendChild(el);
       });
       openModal('#confirmModal');
@@ -346,6 +349,7 @@
     history.pushState({ modal: sel }, '');
   }
   function closeModal(sel) {
+    if (sel === '#confirmModal' && confirmResolve) { const fn = confirmResolve; confirmResolve = null; fn(false); }
     $(sel).classList.remove('open');
     const i = modalStack.lastIndexOf(sel);
     if (i < 0) return;
@@ -473,7 +477,8 @@
   function showReceiptModal(src) {
     const m = document.createElement('div');
     m.className = 'overlay open'; m.style.zIndex = '1100';
-    m.innerHTML = `<div class="modal small-modal"><div class="modal-head"><h3>${isFa() ? 'تصویر رسید' : 'Receipt Image'}</h3><button class="icon-btn" data-x>×</button></div><img src="${src}" alt="receipt" style="width:100%;max-height:70vh;object-fit:contain;border-radius:10px" /></div>`;
+    m.innerHTML = `<div class="modal small-modal"><div class="modal-head"><h3>${isFa() ? 'تصویر رسید' : 'Receipt Image'}</h3><button class="icon-btn" data-x>×</button></div><img alt="receipt" style="width:100%;max-height:70vh;object-fit:contain;border-radius:10px" /></div>`;
+    m.querySelector('img').src = src;
     document.body.appendChild(m);
     const close = () => m.remove();
     m.querySelector('[data-x]').onclick = close;
@@ -980,7 +985,11 @@
     const r = await api.exportFile({ kind: 'json', defaultName: `dodota-backup-${stamp()}.json`, content: JSON.stringify({ app: 'dodota', exportedAt: new Date().toISOString(), ...state.data }, null, 2) });
     if (r.ok) toast(t('backupSaved'));
   };
-  const csvCell = v => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const csvCell = v => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
   $('#expCsv').onclick = async () => {
     const head = t('csvHead');
     const rows = sortTx(state.data.transactions).reverse().map(x => [J.format(x.date), x.date, isFa() ? typeName(x.type) : x.type, catName(catById(x.categoryId)), x.amount, x.note]);
@@ -1110,8 +1119,14 @@
 
   // ---------- keyboard ----------
   document.addEventListener('keydown', e => {
+    if ($('#financeLockScreen')?.classList.contains('visible')) return;
     if ((e.ctrlKey || e.metaKey) && (e.key === 'n' || e.key === 'ی' || e.code === 'KeyN')) { e.preventDefault(); openTxModal(); }
-    if (e.key === 'Escape') { $$('.overlay.open').forEach(o => closeModal('#' + o.id)); }
+    if (e.key === 'Escape') {
+      $$('.overlay.open').forEach(o => {
+        if (o.id) closeModal('#' + o.id);
+        else o.remove();
+      });
+    }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyF' && state.view === 'transactions') { e.preventDefault(); $('#fSearch').focus(); }
   });
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 120); });

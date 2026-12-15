@@ -78,7 +78,7 @@ fn save_data(app: AppHandle, data: Value, last: State<LastBackup>) -> Result<boo
 
     // one automatic backup per day, keep the latest 14
     let day = today();
-    let mut lb = last.0.lock().unwrap();
+    let mut lb = last.0.lock().unwrap_or_else(|e| e.into_inner());
     if *lb != day {
         *lb = day.clone();
         let bdir = dir.join("backups");

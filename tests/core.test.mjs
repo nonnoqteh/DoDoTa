@@ -80,3 +80,31 @@ test('Account balance calculation handles opening balance, transactions, and tra
   assert.equal(calcBal(accA), 1000 + 400 - 150 - 250);
   assert.equal(calcBal(accB), 500 - 50 + 250);
 });
+
+test('csvCell neutralizes formula injection prefixes', () => {
+  const csvCell = v => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  assert.equal(csvCell('=SUM(A1:A2)'), "'=SUM(A1:A2)");
+  assert.equal(csvCell('+cmd|calc'), "'+cmd|calc");
+  assert.equal(csvCell('normal, "note"'), '"normal, ""note"""');
+});
+
+test('Invoice total floors at 0 and handles discounts', () => {
+  const calcInvoice = (items, discount) => {
+    const sub = items.reduce((s, it) => s + it.qty * it.price, 0);
+    return Math.max(0, sub - (Number(discount) || 0));
+  };
+  assert.equal(calcInvoice([{ qty: 2, price: 150 }, { qty: 1, price: 50 }], 40), 310);
+  assert.equal(calcInvoice([{ qty: 1, price: 100 }], 250), 0);
+});
+
+test('Jalali recurring yearly date clamps leap-day 1403/12/30 to 1404/12/29', () => {
+  const iso1403 = J.toISO(1403, 12, 30);
+  const jNext = J.toJ(iso1403);
+  const d = Math.min(jNext.jd, J.monthLength(jNext.jy + 1, jNext.jm));
+  const nextIso = J.toISO(jNext.jy + 1, jNext.jm, d);
+  assert.deepEqual(plain(J.toJ(nextIso)), { jy: 1404, jm: 12, jd: 29 });
+});
