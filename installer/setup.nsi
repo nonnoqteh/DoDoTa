@@ -9,7 +9,7 @@ SetCompressor /SOLID lzma
 !define APPFA "DoDoTa"
 !define OLDFA "دفتر دخل و خرج"
 !ifndef VER
-  !define VER "1.4.3"
+  !define VER "1.4.4"
 !endif
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP}"
 

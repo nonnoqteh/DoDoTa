@@ -8,7 +8,7 @@
 
 **نرم‌افزار ساده، سریع و ۱۰۰٪ آفلاین حسابداری و مدیریت دخل‌وخارج برای ویندوز، اندروید و لینوکس**
 
-![Version](https://img.shields.io/badge/version-1.4.3-10b981?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.4.4-10b981?style=flat-square)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Android%20%7C%20Linux-0d9488?style=flat-square)
 ![Offline](https://img.shields.io/badge/100%25-Offline-0f766e?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)

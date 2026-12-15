@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.4
+
+- Custom DoDoTa accounting app logo and refreshed icons across Windows, Android, Linux, and iOS
+- Inventory catalog (`products`) with SKU, low-stock alerts, and automatic stock deduction on paid invoices
+- Invoice tax rate (`taxRate`) and product catalog quick-pick
+- AES-GCM password-encrypted backup export & import
+- External receipt image storage (`receipts/`) and bilingual Rust backend (`fa`/`en`)
+- Fixed in-app update link opening via native browser opener
+
+
 ## 1.4.3
 
 - Finance tools tab: installments, monthly category budgets, checks, receivables/payables, and asset tracking

@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "DoDoTa",
   "mainBinaryName": "DoDoTa",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "identifier": "ir.dodota.app",
   "build": {
     "frontendDist": "../ui"

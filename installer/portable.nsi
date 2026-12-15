@@ -5,7 +5,7 @@ SetCompressor /SOLID lzma
 !include "common.nsh"
 !define APP "DoDoTa"
 !ifndef VER
-  !define VER "1.4.3"
+  !define VER "1.4.4"
 !endif
 Name "DoDoTa"
 OutFile "DoDoTa-Portable-${VER}.exe"
