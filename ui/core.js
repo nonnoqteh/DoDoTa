@@ -1,0 +1,110 @@
+// Shared pure helpers for DoDoTa (usable in browser via window.DoDoTaCore and in Node tests)
+(function () {
+  const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+  const HEX = /^#[0-9a-fA-F]{6}$/;
+  const SAFE_IMG = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]{1,420000}$/;
+  const SAFE_RECEIPT_FILE = /^[A-Za-z0-9_-]{1,64}\.(jpg|jpeg|png|webp)$/;
+
+  const isIsoCurrency = c => /^[A-Z]{3}$/.test(c);
+  const cleanLabel = v => String(v ?? '').replace(/[<>&"'`]/g, '').trim().slice(0, 10);
+  const cleanIcon = v => (typeof v === 'string' && v.length <= 12 && !/[<>&"'`]/.test(v) && v.trim() ? v : '✨');
+  const isValidReceipt = v => typeof v === 'string' && (SAFE_IMG.test(v) || SAFE_RECEIPT_FILE.test(v));
+
+  function csvCell(v) {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  function calcAccountBalance(acc, transactions = [], transfers = []) {
+    let bal = Number(acc?.balance) || 0;
+    for (const tx of transactions) {
+      if (tx.accountId === acc.id) bal += tx.type === 'income' ? Number(tx.amount) : -Number(tx.amount);
+    }
+    for (const tr of transfers) {
+      if (tr.toId === acc.id) bal += Number(tr.amount) || 0;
+      if (tr.fromId === acc.id) bal -= Number(tr.amount) || 0;
+    }
+    return bal;
+  }
+
+  function calcInvoiceTotal(items = [], discount = 0) {
+    const sub = items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
+    return Math.max(0, sub - Math.max(0, Number(discount) || 0));
+  }
+
+  function cleanData(d, defaultCats = {}, makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.categories) || !Array.isArray(d.transactions)) return null;
+    const s = d.settings && typeof d.settings === 'object' ? d.settings : {};
+    const cur = String(s.currency ?? 'toman');
+    const settings = {
+      currency: ['toman', 'rial', 'custom', ''].includes(cur) || isIsoCurrency(cur) ? cur : cur === 'تومان' ? 'toman' : cur === 'ریال' ? 'rial' : 'toman',
+      currencyLabel: cleanLabel(s.currencyLabel),
+      theme: s.theme === 'light' ? 'light' : 'dark',
+      lang: s.lang === 'en' ? 'en' : s.lang === 'fa' ? 'fa' : undefined,
+      calendar: s.calendar === 'gregorian' ? 'gregorian' : s.calendar === 'jalali' ? 'jalali' : undefined,
+      onboarded: typeof s.onboarded === 'boolean' ? s.onboarded : undefined,
+      pinSalt: typeof s.pinSalt === 'string' ? s.pinSalt.slice(0, 200) : undefined,
+      pinHash: typeof s.pinHash === 'string' ? s.pinHash.slice(0, 200) : undefined,
+      biometricEnabled: typeof s.biometricEnabled === 'boolean' ? s.biometricEnabled : undefined,
+    };
+    const ids = new Set();
+    const categories = [];
+    for (const c of d.categories) {
+      if (!c || typeof c !== 'object' || !SAFE_ID.test(String(c.id)) || ids.has(String(c.id))) continue;
+      ids.add(String(c.id));
+      const cat = { id: String(c.id), name: String(c.name ?? '').slice(0, 40), type: c.type === 'income' ? 'income' : 'expense', icon: cleanIcon(c.icon), color: HEX.test(c.color) ? c.color : '#a3a9b8' };
+      if (typeof c.key === 'string' && defaultCats[c.key]) cat.key = c.key;
+      categories.push(cat);
+    }
+    const txIds = new Set();
+    const transactions = [];
+    for (const x of d.transactions) {
+      if (!x || typeof x !== 'object' || !SAFE_ID.test(String(x.id)) || txIds.has(String(x.id))) continue;
+      const amount = Number(x.amount);
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 1e15) continue;
+      if (typeof x.date !== 'string' || !ISO_DATE.test(x.date) || isNaN(Date.parse(x.date))) continue;
+      txIds.add(String(x.id));
+      const tx = {
+        id: String(x.id), type: x.type === 'income' ? 'income' : 'expense', amount, date: x.date,
+        categoryId: SAFE_ID.test(String(x.categoryId)) ? String(x.categoryId) : '',
+        note: String(x.note ?? '').slice(0, 200),
+        createdAt: Number.isFinite(Number(x.createdAt)) ? Number(x.createdAt) : 0,
+      };
+      if (SAFE_ID.test(String(x.accountId || ''))) tx.accountId = String(x.accountId);
+      if (SAFE_ID.test(String(x.contactId || ''))) tx.contactId = String(x.contactId);
+      if (isValidReceipt(x.receipt)) tx.receipt = x.receipt;
+      transactions.push(tx);
+    }
+    const safeRows = key => Array.isArray(d[key]) ? d[key].filter(x => x && typeof x === 'object').slice(0, 5000).map(x => {
+      const row = { id: SAFE_ID.test(String(x.id)) ? String(x.id) : makeId() };
+      for (const k of ['title', 'name', 'due', 'date', 'nextDate', 'kind', 'role', 'phone', 'freq', 'status', 'unit', 'categoryId', 'accountId', 'fromId', 'toId', 'contactId', 'note', 'number', 'color']) {
+        if (typeof x[k] === 'string') row[k] = x[k].slice(0, 200);
+      }
+      for (const k of ['total', 'count', 'paid', 'limit', 'amount', 'balance', 'quantity', 'price', 'initialPrice', 'discount', 'createdAt']) {
+        if (Number.isFinite(Number(x[k])) && Number(x[k]) >= -1e15 && Number(x[k]) <= 1e15) row[k] = Number(x[k]);
+      }
+      if (typeof x.active === 'boolean') row.active = x.active;
+      if (Array.isArray(x.items)) row.items = x.items.slice(0, 100).filter(it => it && typeof it === 'object').map(it => ({
+        name: String(it.name ?? '').slice(0, 120),
+        qty: Math.max(0, Number(it.qty) || 0),
+        price: Math.max(0, Number(it.price) || 0),
+      }));
+      return row;
+    }) : [];
+    return {
+      version: 1, settings, categories, transactions,
+      installments: safeRows('installments'), budgets: safeRows('budgets'),
+      checks: safeRows('checks'), debts: safeRows('debts'), assets: safeRows('assets'),
+      accounts: safeRows('accounts'), transfers: safeRows('transfers'),
+      contacts: safeRows('contacts'), recurring: safeRows('recurring'), invoices: safeRows('invoices'),
+    };
+  }
+
+  window.DoDoTaCore = {
+    ISO_DATE, SAFE_ID, HEX, SAFE_IMG, SAFE_RECEIPT_FILE,
+    isIsoCurrency, cleanLabel, cleanIcon, isValidReceipt,
+    csvCell, calcAccountBalance, calcInvoiceTotal, cleanData,
+  };
+})();

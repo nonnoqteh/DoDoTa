@@ -15,7 +15,7 @@ function loadBrowserScripts(files) {
   return ctx;
 }
 
-const { J, Cal } = loadBrowserScripts(['ui/jalali.js', 'ui/calendar.js']);
+const { J, Cal, DoDoTaCore } = loadBrowserScripts(['ui/core.js', 'ui/jalali.js', 'ui/calendar.js']);
 const plain = obj => JSON.parse(JSON.stringify(obj));
 
 test('Jalali <-> Gregorian round-trip and Nowruz', () => {
@@ -57,7 +57,7 @@ test('Cal switches between Jalali and Gregorian modes', () => {
   assert.equal(Cal.monthLength(2025, 2), 28);
 });
 
-test('Account balance calculation handles opening balance, transactions, and transfers', () => {
+test('DoDoTaCore.calcAccountBalance handles opening balance, transactions, and transfers', () => {
   const accA = { id: 'a1', balance: 1000 };
   const accB = { id: 'a2', balance: 500 };
   const txs = [
@@ -67,38 +67,19 @@ test('Account balance calculation handles opening balance, transactions, and tra
   ];
   const transfers = [{ id: 'tr1', fromId: 'a1', toId: 'a2', amount: 250 }];
 
-  const calcBal = acc => {
-    let bal = Number(acc.balance) || 0;
-    for (const tx of txs) if (tx.accountId === acc.id) bal += tx.type === 'income' ? tx.amount : -tx.amount;
-    for (const tr of transfers) {
-      if (tr.toId === acc.id) bal += tr.amount;
-      if (tr.fromId === acc.id) bal -= tr.amount;
-    }
-    return bal;
-  };
-
-  assert.equal(calcBal(accA), 1000 + 400 - 150 - 250);
-  assert.equal(calcBal(accB), 500 - 50 + 250);
+  assert.equal(DoDoTaCore.calcAccountBalance(accA, txs, transfers), 1000);
+  assert.equal(DoDoTaCore.calcAccountBalance(accB, txs, transfers), 700);
 });
 
-test('csvCell neutralizes formula injection prefixes', () => {
-  const csvCell = v => {
-    let s = String(v ?? '');
-    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  assert.equal(csvCell('=SUM(A1:A2)'), "'=SUM(A1:A2)");
-  assert.equal(csvCell('+cmd|calc'), "'+cmd|calc");
-  assert.equal(csvCell('normal, "note"'), '"normal, ""note"""');
+test('DoDoTaCore.csvCell neutralizes formula injection prefixes', () => {
+  assert.equal(DoDoTaCore.csvCell('=SUM(A1:A2)'), "'=SUM(A1:A2)");
+  assert.equal(DoDoTaCore.csvCell('+cmd|calc'), "'+cmd|calc");
+  assert.equal(DoDoTaCore.csvCell('normal, "note"'), '"normal, ""note"""');
 });
 
-test('Invoice total floors at 0 and handles discounts', () => {
-  const calcInvoice = (items, discount) => {
-    const sub = items.reduce((s, it) => s + it.qty * it.price, 0);
-    return Math.max(0, sub - (Number(discount) || 0));
-  };
-  assert.equal(calcInvoice([{ qty: 2, price: 150 }, { qty: 1, price: 50 }], 40), 310);
-  assert.equal(calcInvoice([{ qty: 1, price: 100 }], 250), 0);
+test('DoDoTaCore.calcInvoiceTotal floors at 0 and handles discounts', () => {
+  assert.equal(DoDoTaCore.calcInvoiceTotal([{ qty: 2, price: 150 }, { qty: 1, price: 50 }], 40), 310);
+  assert.equal(DoDoTaCore.calcInvoiceTotal([{ qty: 1, price: 100 }], 250), 0);
 });
 
 test('Jalali recurring yearly date clamps leap-day 1403/12/30 to 1404/12/29', () => {
@@ -109,14 +90,35 @@ test('Jalali recurring yearly date clamps leap-day 1403/12/30 to 1404/12/29', ()
   assert.deepEqual(plain(J.toJ(nextIso)), { jy: 1404, jm: 12, jd: 29 });
 });
 
-test('Receipt validation accepts safe filenames and valid data URLs, rejects traversal', () => {
-  const SAFE_IMG = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]{1,420000}$/;
-  const SAFE_RECEIPT_FILE = /^[A-Za-z0-9_-]{1,64}\.(jpg|jpeg|png|webp)$/;
-  const isValidReceipt = v => typeof v === 'string' && (SAFE_IMG.test(v) || SAFE_RECEIPT_FILE.test(v));
+test('DoDoTaCore.isValidReceipt accepts safe filenames and valid data URLs, rejects traversal', () => {
+  assert.equal(DoDoTaCore.isValidReceipt('tx_abc-123.jpg'), true);
+  assert.equal(DoDoTaCore.isValidReceipt('data:image/jpeg;base64,/9j/4AAQ'), true);
+  assert.equal(DoDoTaCore.isValidReceipt('../secret.jpg'), false);
+  assert.equal(DoDoTaCore.isValidReceipt('tx1.svg'), false);
+  assert.equal(DoDoTaCore.isValidReceipt('data:text/html;base64,PGI+'), false);
+});
 
-  assert.equal(isValidReceipt('tx_abc-123.jpg'), true);
-  assert.equal(isValidReceipt('data:image/jpeg;base64,/9j/4AAQ'), true);
-  assert.equal(isValidReceipt('../secret.jpg'), false);
-  assert.equal(isValidReceipt('tx1.svg'), false);
-  assert.equal(isValidReceipt('data:text/html;base64,PGI+'), false);
+test('DoDoTaCore.cleanData sanitizes untrusted inputs and preserves accounting arrays', () => {
+  const cleaned = plain(DoDoTaCore.cleanData({
+    settings: { currency: 'USD', theme: 'light', biometricEnabled: true, lang: 'en', calendar: 'gregorian' },
+    categories: [
+      { id: 'c1', name: 'Food', type: 'expense', icon: '<script>', color: '#112233' },
+      { id: 'bad id!', name: 'Bad', type: 'expense' },
+    ],
+    transactions: [
+      { id: 'tx1', type: 'expense', amount: 25.5, date: '2026-12-15', categoryId: 'c1', receipt: 'tx1.jpg' },
+      { id: 'tx2', type: 'expense', amount: -5, date: '2026-12-15', categoryId: 'c1' },
+      { id: 'tx3', type: 'income', amount: 100, date: 'bad-date', categoryId: 'c1' },
+    ],
+    accounts: [{ id: 'a1', name: 'Cash', kind: 'cash', balance: 500 }],
+    invoices: [{ id: 'i1', number: 'INV-1', date: '2026-12-15', items: [{ name: 'Item', qty: 2, price: 50 }] }],
+  }));
+
+  assert.equal(cleaned.settings.biometricEnabled, true);
+  assert.equal(cleaned.categories.length, 1);
+  assert.equal(cleaned.categories[0].icon, '✨');
+  assert.equal(cleaned.transactions.length, 1);
+  assert.equal(cleaned.transactions[0].receipt, 'tx1.jpg');
+  assert.equal(cleaned.accounts.length, 1);
+  assert.equal(cleaned.invoices[0].items.length, 1);
 });

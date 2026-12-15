@@ -174,15 +174,7 @@
   };
 
   function accountBalance(acc) {
-    let bal = Number(acc.balance) || 0;
-    for (const tx of (ctx.data.transactions || [])) {
-      if (tx.accountId === acc.id) bal += tx.type === 'income' ? Number(tx.amount) : -Number(tx.amount);
-    }
-    for (const tr of (ctx.data.transfers || [])) {
-      if (tr.toId === acc.id) bal += Number(tr.amount) || 0;
-      if (tr.fromId === acc.id) bal -= Number(tr.amount) || 0;
-    }
-    return bal;
+    return window.DoDoTaCore.calcAccountBalance(acc, ctx.data.transactions || [], ctx.data.transfers || []);
   }
 
   function advanceDate(iso, freq) {
@@ -436,9 +428,8 @@
 
     const host = modal.querySelector('#invItemsHost');
     const calcTotal = () => {
-      const sub = items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
-      const disc = Math.max(0, Number(modal.querySelector('[name="discount"]').value) || 0);
-      modal.querySelector('#invLiveTotal').textContent = `${t.invTotal}: ${fmtNum(Math.max(0, sub - disc))}`;
+      const total = window.DoDoTaCore.calcInvoiceTotal(items, modal.querySelector('[name="discount"]').value);
+      modal.querySelector('#invLiveTotal').textContent = `${t.invTotal}: ${fmtNum(total)}`;
     };
     const drawItems = () => {
       host.innerHTML = items.map((it, i) => `<div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;align-items:center">
