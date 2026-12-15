@@ -63,10 +63,10 @@ html, body { height: 100%; margin: 0; }
 }
 .startup-brand { display: grid; justify-items: center; gap: 8px; }
 .startup-mark {
-  width: 54px; height: 54px; display: grid; place-items: center; border-radius: 17px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff;
-  font-size: 30px; font-weight: 800; box-shadow: 0 10px 24px -8px var(--accent);
+  width: 54px; height: 54px; display: grid; place-items: center; border-radius: 17px; overflow: hidden;
+  box-shadow: 0 10px 24px -8px rgba(13, 148, 136, 0.35);
 }
+.startup-mark img, .logo img, .welcome-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .startup-title { font-size: 22px; font-weight: 800; }
 .startup-caption { color: var(--muted); font-size: 12px; }
 body {
@@ -105,9 +105,8 @@ kbd {
 }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 6px; position: relative; }
 .logo {
-  width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  box-shadow: 0 10px 24px -8px var(--accent);
+  width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; overflow: hidden;
+  box-shadow: 0 8px 20px -8px rgba(13, 148, 136, 0.35);
 }
 .logo svg { width: 22px; height: 22px; }
 .brand-title { font-weight: 800; font-size: 15px; }
@@ -532,8 +531,8 @@ select {
 .welcome p { margin: 0 0 6px; font-size: 13px; line-height: 1.8; }
 .welcome .field { text-align: start; }
 .welcome-logo {
-  width: 56px; height: 56px; margin: 4px auto 6px; border-radius: 17px; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 12px 28px -10px var(--accent);
+  width: 56px; height: 56px; margin: 4px auto 6px; border-radius: 17px; display: grid; place-items: center; overflow: hidden;
+  box-shadow: 0 12px 28px -10px rgba(13, 148, 136, 0.35);
 }
 .welcome-logo svg { width: 28px; height: 28px; }
 .seg.wide { display: flex; width: 100%; }
