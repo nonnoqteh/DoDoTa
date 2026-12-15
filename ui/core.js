@@ -29,9 +29,12 @@
     return bal;
   }
 
-  function calcInvoiceTotal(items = [], discount = 0) {
+  function calcInvoiceTotal(items = [], discount = 0, taxRate = 0) {
     const sub = items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
-    return Math.max(0, sub - Math.max(0, Number(discount) || 0));
+    const afterDisc = Math.max(0, sub - Math.max(0, Number(discount) || 0));
+    const rate = Math.max(0, Math.min(100, Number(taxRate) || 0));
+    const tax = afterDisc * (rate / 100);
+    return Math.round((afterDisc + tax) * 100) / 100;
   }
 
   function cleanData(d, defaultCats = {}, makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)) {
@@ -79,10 +82,10 @@
     }
     const safeRows = key => Array.isArray(d[key]) ? d[key].filter(x => x && typeof x === 'object').slice(0, 5000).map(x => {
       const row = { id: SAFE_ID.test(String(x.id)) ? String(x.id) : makeId() };
-      for (const k of ['title', 'name', 'due', 'date', 'nextDate', 'kind', 'role', 'phone', 'freq', 'status', 'unit', 'categoryId', 'accountId', 'fromId', 'toId', 'contactId', 'note', 'number', 'color']) {
+      for (const k of ['title', 'name', 'sku', 'due', 'date', 'nextDate', 'kind', 'role', 'phone', 'freq', 'status', 'unit', 'categoryId', 'accountId', 'fromId', 'toId', 'contactId', 'note', 'number', 'color']) {
         if (typeof x[k] === 'string') row[k] = x[k].slice(0, 200);
       }
-      for (const k of ['total', 'count', 'paid', 'limit', 'amount', 'balance', 'quantity', 'price', 'initialPrice', 'discount', 'createdAt']) {
+      for (const k of ['total', 'count', 'paid', 'limit', 'amount', 'balance', 'quantity', 'stock', 'minStock', 'price', 'initialPrice', 'discount', 'taxRate', 'createdAt']) {
         if (Number.isFinite(Number(x[k])) && Number(x[k]) >= -1e15 && Number(x[k]) <= 1e15) row[k] = Number(x[k]);
       }
       if (typeof x.active === 'boolean') row.active = x.active;
@@ -99,6 +102,7 @@
       checks: safeRows('checks'), debts: safeRows('debts'), assets: safeRows('assets'),
       accounts: safeRows('accounts'), transfers: safeRows('transfers'),
       contacts: safeRows('contacts'), recurring: safeRows('recurring'), invoices: safeRows('invoices'),
+      products: safeRows('products'),
     };
   }
 

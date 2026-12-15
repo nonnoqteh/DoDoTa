@@ -122,3 +122,18 @@ test('DoDoTaCore.cleanData sanitizes untrusted inputs and preserves accounting a
   assert.equal(cleaned.accounts.length, 1);
   assert.equal(cleaned.invoices[0].items.length, 1);
 });
+
+test('DoDoTaCore.calcInvoiceTotal applies taxRate after discount and cleanData keeps products', () => {
+  assert.equal(DoDoTaCore.calcInvoiceTotal([{ qty: 2, price: 500 }], 100, 9), 981);
+  assert.equal(DoDoTaCore.calcInvoiceTotal([{ qty: 1, price: 100 }], 150, 10), 0);
+
+  const cleaned = plain(DoDoTaCore.cleanData({
+    categories: [],
+    transactions: [],
+    products: [{ id: 'p1', name: 'Widget', sku: 'W-1', price: 250, stock: 10, minStock: 3, unit: 'pcs' }],
+    invoices: [{ id: 'i1', number: 'INV-1', date: '2026-12-15', discount: 50, taxRate: 9, items: [{ name: 'Widget', qty: 2, price: 250 }] }],
+  }));
+  assert.equal(cleaned.products.length, 1);
+  assert.equal(cleaned.products[0].stock, 10);
+  assert.equal(cleaned.invoices[0].taxRate, 9);
+});

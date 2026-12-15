@@ -318,6 +318,8 @@
     $('#txIntro').textContent = isFa() ? 'جزئیات تراکنش را وارد کنید؛ اطلاعات به‌صورت خودکار ذخیره می‌شود.' : 'Add the details below. Your changes are saved automatically.';
     $('#txAmountCaption').textContent = isFa() ? 'مبلغ تراکنش' : 'Transaction amount';
     $('#txCategoryHint').textContent = isFa() ? 'یک دسته را انتخاب کنید' : 'Choose a category';
+    if ($('#expEncTitle')) $('#expEncTitle').textContent = isFa() ? 'پشتیبان رمزنگاری‌شده' : 'Encrypted Backup';
+    if ($('#expEncHint')) $('#expEncHint').textContent = isFa() ? 'فایل JSON قفل‌شده با رمز عبور (AES-GCM)' : 'Password-protected JSON backup (AES-GCM)';
   }
   function setLang(l) {
     const s = state.data.settings;
@@ -661,7 +663,7 @@
     const ok = await confirmBox(t('set.wipe'), 'همه تراکنش‌ها، اقساط، بودجه‌ها، چک‌ها، طلب‌ها، بدهی‌ها و دارایی‌ها حذف می‌شوند؛ دسته‌بندی‌ها و تنظیمات باقی می‌مانند.', [
       { label: t('cancel'), value: false }, { label: t('wipeYes'), value: true, cls: 'danger' }]);
     if (!ok) return;
-    for (const key of ['transactions','installments','budgets','checks','debts','assets','accounts','transfers','contacts','recurring','invoices']) state.data[key] = []; persist(); render(); toast('همه اطلاعات مالی پاک شدند.');
+    for (const key of ['transactions','installments','budgets','checks','debts','assets','accounts','transfers','contacts','recurring','invoices','products']) state.data[key] = []; persist(); render(); toast('همه اطلاعات مالی پاک شدند.');
   };
 
   // ---------- transaction modal ----------
@@ -935,8 +937,47 @@
 
   // ---------- export / import ----------
   const stamp = () => { const p = TD(); return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`; };
+  function askPassword(title) {
+    return new Promise(resolve => {
+      const m = document.createElement('div');
+      m.className = 'overlay open'; m.style.zIndex = '1100';
+      m.innerHTML = `<div class="modal small-modal"><div class="modal-head"><h3>${esc(title)}</h3><button class="icon-btn" data-x>×</button></div><form><div class="field"><label>${isFa() ? 'رمز عبور' : 'Password'}</label><input type="password" autocomplete="off" required /></div><div class="modal-foot"><button type="button" class="btn soft" data-x>${t('cancel')}</button><button type="submit" class="btn primary">${t('save')}</button></div></form></div>`;
+      document.body.appendChild(m);
+      const done = v => { m.remove(); resolve(v); };
+      m.querySelectorAll('[data-x]').forEach(b => b.onclick = () => done(null));
+      m.addEventListener('mousedown', e => { if (e.target === m) done(null); });
+      m.querySelector('form').onsubmit = e => { e.preventDefault(); done(m.querySelector('input').value); };
+      m.querySelector('input').focus();
+    });
+  }
+  const toB64 = u8 => btoa(String.fromCharCode(...u8));
+  const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function deriveAesKey(password, salt, usage) {
+    const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 120000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, [usage]);
+  }
+  async function encryptBackup(obj, password) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveAesKey(password, salt, 'encrypt');
+    const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj))));
+    return JSON.stringify({ app: 'dodota-encrypted', v: 1, salt: toB64(salt), iv: toB64(iv), cipher: toB64(cipher) }, null, 2);
+  }
+  async function decryptBackup(env, password) {
+    const key = await deriveAesKey(password, fromB64(env.salt), 'decrypt');
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(env.iv) }, key, fromB64(env.cipher));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+
   $('#expJson').onclick = async () => {
     const r = await api.exportFile({ kind: 'json', lang, defaultName: `dodota-backup-${stamp()}.json`, content: JSON.stringify({ app: 'dodota', exportedAt: new Date().toISOString(), ...state.data }, null, 2) });
+    if (r.ok) toast(t('backupSaved'));
+  };
+  $('#expEnc').onclick = async () => {
+    const pass = await askPassword(isFa() ? 'رمزگذاری فایل پشتیبان' : 'Encrypt Backup');
+    if (!pass) return;
+    const content = await encryptBackup({ app: 'dodota', exportedAt: new Date().toISOString(), ...state.data }, pass);
+    const r = await api.exportFile({ kind: 'json', lang, defaultName: `dodota-encrypted-${stamp()}.json`, content });
     if (r.ok) toast(t('backupSaved'));
   };
   $('#expCsv').onclick = async () => {
@@ -1003,7 +1044,14 @@
     if (!f.ok) return;
     try {
       if (f.ext === '.json') {
-        const d = cleanData(JSON.parse(f.content));
+        let parsed = JSON.parse(f.content);
+        if (parsed && parsed.app === 'dodota-encrypted' && parsed.cipher) {
+          const pass = await askPassword(isFa() ? 'رمز فایل پشتیبان را وارد کنید' : 'Enter backup password');
+          if (!pass) return;
+          try { parsed = await decryptBackup(parsed, pass); }
+          catch { throw new Error(isFa() ? 'رمز عبور اشتباه است یا فایل خراب شده.' : 'Wrong password or corrupted file.'); }
+        }
+        const d = cleanData(parsed);
         if (!d) throw new Error(t('badBackup'));
         const mode = await confirmBox(t('impTitle'), t('impText', dg(d.transactions.length), f.name), [
           { label: t('cancel'), value: null }, { label: t('merge'), value: 'merge' }, { label: t('replace'), value: 'replace', cls: 'danger' }]);
@@ -1026,13 +1074,14 @@
             contacts: d.contacts,
             recurring: d.recurring,
             invoices: d.invoices,
+            products: d.products,
           };
         } else {
           const cats = new Set(state.data.categories.map(c => c.id));
           d.categories.forEach(c => { if (!cats.has(c.id)) state.data.categories.push(c); });
           const ids = new Set(state.data.transactions.map(x => x.id));
           let n = 0; d.transactions.forEach(x => { if (!ids.has(x.id)) { state.data.transactions.push(x); n++; } });
-          for (const key of ['installments', 'budgets', 'checks', 'debts', 'assets', 'accounts', 'transfers', 'contacts', 'recurring', 'invoices']) {
+          for (const key of ['installments', 'budgets', 'checks', 'debts', 'assets', 'accounts', 'transfers', 'contacts', 'recurring', 'invoices', 'products']) {
             const target = state.data[key] || (state.data[key] = []);
             const seen = new Set(target.map(x => x.id));
             (d[key] || []).forEach(x => { if (!seen.has(x.id)) target.push(x); });

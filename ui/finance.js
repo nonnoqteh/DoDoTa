@@ -9,13 +9,14 @@
       nav: 'امور مالی', eyebrow: 'DODOTA FINANCE', title: 'مدیریت مالی و حسابداری',
       sub: 'حساب‌ها، طرف‌حساب‌ها، فاکتورها، تکرارشونده‌ها، اقساط، بودجه، چک و دارایی', local: 'ذخیره‌سازی محلی',
       tabs: {
-        accounts: 'حساب‌ها', contacts: 'طرف‌حساب‌ها', invoices: 'فاکتورها', recurring: 'تکرارشونده‌ها',
+        accounts: 'حساب‌ها', contacts: 'طرف‌حساب‌ها', products: 'کالا و انبار', invoices: 'فاکتورها', recurring: 'تکرارشونده‌ها',
         installments: 'اقساط', budgets: 'بودجه‌بندی', checks: 'چک‌ها', debts: 'طلب و بدهی', assets: 'دارایی‌ها',
       },
       hints: {
         accounts: 'موجودی هر حساب بر اساس تراکنش‌ها و انتقال‌های ثبت‌شده به‌طور خودکار محاسبه می‌شود.',
         contacts: 'مشتریان و تأمین‌کنندگان را ثبت کنید و گردش حساب (کاردکس) هرکدام را ببینید.',
-        invoices: 'فاکتور فروش یا خدمات صادر کنید، چاپ بگیرید و با یک کلیک وصول را ثبت کنید.',
+        products: 'کالاها و خدمات را با قیمت و موجودی انبار ثبت کنید؛ با وصول فاکتور موجودی خودکار کم می‌شود.',
+        invoices: 'فاکتور فروش یا خدمات با تخفیف و مالیات صادر کنید، چاپ بگیرید و با یک کلیک وصول را ثبت کنید.',
         recurring: 'درآمدها و هزینه‌های دوره‌ای مثل اجاره و حقوق را با یک کلیک در تاریخ سررسید ثبت کنید.',
         assets: 'قیمت خرید و قیمت روز را ثبت کنید تا سود و زیان محاسبه شود.',
         budgets: 'هر بودجه به یک دسته هزینه در ماه جاری متصل است.',
@@ -28,6 +29,7 @@
         balance: 'موجودی اولیه', phone: 'تلفن', role: 'نقش', note: 'توضیحات',
         type: 'نوع تراکنش', accountId: 'حساب', freq: 'دوره تکرار', nextDate: 'تاریخ بعدی',
         fromId: 'از حساب', toId: 'به حساب', date: 'تاریخ',
+        sku: 'کد کالا (اختیاری)', stock: 'موجودی فعلی', minStock: 'حداقل هشدار موجودی',
       },
       statLabels: ['موجودی کل حساب‌ها', 'اقساط فعال', 'چک و حساب باز', 'ارزش دارایی‌ها'],
       addBtn: '＋ افزودن', transferBtn: '⇄ انتقال وجه', edit: 'ویرایش', del: 'حذف', cancel: 'انصراف', save: 'ذخیره تغییرات',
@@ -53,8 +55,8 @@
       received: 'دریافتی', paidOut: 'پرداختی', netLedger: 'تراز',
       spentMonth: 'هزینه‌شده این ماه', remaining: 'مانده بودجه',
       curVal: 'ارزش فعلی', pnl: 'سود / زیان', roi: 'بازده', noBuyPrice: 'قیمت خرید ثبت نشده',
-      invNum: 'شماره فاکتور', invContact: 'طرف‌حساب', invDiscount: 'تخفیف', invItems: 'اقلام فاکتور',
-      invAddItem: '＋ ردیف جدید', invItemName: 'شرح کالا / خدمات', invQty: 'تعداد', invPrice: 'فی', invTotal: 'جمع کل',
+      invNum: 'شماره فاکتور', invContact: 'طرف‌حساب', invDiscount: 'تخفیف', invTax: 'مالیات (٪)', invItems: 'اقلام فاکتور',
+      invAddItem: '＋ ردیف جدید', invItemName: 'شرح کالا / خدمات', invQty: 'تعداد', invPrice: 'فی', invTotal: 'جمع کل', lowStock: 'موجودی کم!',
       lockTitle: 'دودوتا قفل است', lockSub: 'برای ادامه، هویت خود را تأیید کنید.',
       bioUnlock: 'باز کردن با اثر انگشت / بیومتریک', helloUnlock: 'ورود با Windows Hello',
       orPin: 'یا با رمز ورود ادامه دهید:', pinPh: 'رمز عددی', unlockBtn: 'باز کردن قفل',
@@ -72,13 +74,14 @@
       nav: 'Finance', eyebrow: 'DODOTA FINANCE', title: 'Finance & Accounting',
       sub: 'Accounts, contacts, invoices, recurring, installments, budgets, checks & assets', local: 'Local Storage',
       tabs: {
-        accounts: 'Accounts', contacts: 'Contacts', invoices: 'Invoices', recurring: 'Recurring',
+        accounts: 'Accounts', contacts: 'Contacts', products: 'Inventory', invoices: 'Invoices', recurring: 'Recurring',
         installments: 'Installments', budgets: 'Budgets', checks: 'Checks', debts: 'Debts', assets: 'Assets',
       },
       hints: {
         accounts: 'Account balances update automatically from transactions and transfers.',
         contacts: 'Manage customers & suppliers and view each contact’s ledger.',
-        invoices: 'Create simple invoices, print/PDF them, and record payment in one click.',
+        products: 'Track products/services and stock levels; paid invoices deduct stock automatically.',
+        invoices: 'Create invoices with discounts & tax, print/PDF them, and record payment in one click.',
         recurring: 'Track periodic income/expenses like rent and salary and post them on schedule.',
         assets: 'Enter buy price and current price to track profit & loss.',
         budgets: 'Each budget tracks an expense category for the selected month.',
@@ -91,6 +94,7 @@
         balance: 'Opening Balance', phone: 'Phone', role: 'Role', note: 'Note',
         type: 'Transaction Type', accountId: 'Account', freq: 'Frequency', nextDate: 'Next Date',
         fromId: 'From Account', toId: 'To Account', date: 'Date',
+        sku: 'SKU (optional)', stock: 'Current Stock', minStock: 'Low-stock Alert',
       },
       statLabels: ['Total Accounts Balance', 'Active Installments', 'Open Checks & Debts', 'Assets Value'],
       addBtn: '+ Add', transferBtn: '⇄ Transfer', edit: 'Edit', del: 'Delete', cancel: 'Cancel', save: 'Save Changes',
@@ -116,8 +120,8 @@
       received: 'Received', paidOut: 'Paid', netLedger: 'Net',
       spentMonth: 'Spent this month', remaining: 'Remaining',
       curVal: 'Current Value', pnl: 'Profit / Loss', roi: 'Return', noBuyPrice: 'No buy price',
-      invNum: 'Invoice #', invContact: 'Contact', invDiscount: 'Discount', invItems: 'Line Items',
-      invAddItem: '+ Add Item', invItemName: 'Item / Service', invQty: 'Qty', invPrice: 'Unit Price', invTotal: 'Total',
+      invNum: 'Invoice #', invContact: 'Contact', invDiscount: 'Discount', invTax: 'Tax (%)', invItems: 'Line Items',
+      invAddItem: '+ Add Item', invItemName: 'Item / Service', invQty: 'Qty', invPrice: 'Unit Price', invTotal: 'Total', lowStock: 'Low stock!',
       lockTitle: 'DoDoTa is Locked', lockSub: 'Verify your identity to continue.',
       bioUnlock: 'Unlock with Biometrics', helloUnlock: 'Sign in with Windows Hello',
       orPin: 'Or continue with your PIN:', pinPh: 'Numeric PIN', unlockBtn: 'Unlock',
@@ -135,11 +139,12 @@
 
   const lang = () => (ctx?.lang === 'en' ? 'en' : 'fa');
   const T = () => STR[lang()];
-  const numericFields = ['total', 'count', 'paid', 'limit', 'amount', 'balance', 'quantity', 'price', 'initialPrice'];
+  const numericFields = ['total', 'count', 'paid', 'limit', 'amount', 'balance', 'quantity', 'stock', 'minStock', 'price', 'initialPrice'];
   const dateFields = ['due', 'nextDate', 'date'];
   const fieldOrder = {
     accounts: ['name', 'kind', 'balance'],
     contacts: ['name', 'phone', 'role', 'note'],
+    products: ['name', 'sku', 'price', 'stock', 'minStock', 'unit'],
     recurring: ['title', 'type', 'amount', 'categoryId', 'accountId', 'freq', 'nextDate'],
     installments: ['title', 'total', 'count', 'paid', 'due'],
     budgets: ['categoryId', 'limit'],
@@ -317,7 +322,7 @@
       return `<div class="field"><label>${esc(label)}</label><div style="display:flex;gap:6px"><input name="${field}" type="text" value="${esc(shown)}" placeholder="${esc(ph)}" style="flex:1" required /><button type="button" class="btn soft" data-today="${field}">${esc(t.todayBtn)}</button></div></div>`;
     }
     const numeric = numericFields.includes(field), integer = ['count', 'paid'].includes(field), value = old?.[field] ?? (field === 'balance' ? 0 : '');
-    const optional = ['phone', 'note'].includes(field);
+    const optional = ['phone', 'note', 'sku'].includes(field);
     return `<div class="field"><label>${esc(label)}</label><input name="${field}" ${numeric ? `type="number" inputmode="decimal" ${field === 'balance' ? '' : 'min="0"'} step="${integer ? '1' : 'any'}"` : 'type="text"'} value="${esc(value)}" ${optional ? '' : 'required'} /></div>`;
   }
 
@@ -403,6 +408,7 @@
     const t = T();
     const old = id ? arr('invoices').find(x => x.id === id) : null;
     const cons = arr('contacts');
+    const prods = arr('products');
     const items = (old?.items?.length ? old.items : [{ name: '', qty: 1, price: 0 }]).map(x => ({ ...x }));
     const nextNum = old?.number || `INV-${1001 + arr('invoices').length}`;
     const defDate = old?.date ? fmtDate(old.date) : (window.Cal ? window.Cal.format(window.Cal.todayISO()) : '2026-12-15');
@@ -413,10 +419,12 @@
         <div class="field"><label>${esc(t.invNum)}</label><input name="number" value="${esc(nextNum)}" required /></div>
         <div class="field"><label>${esc(t.fields.date)}</label><input name="date" value="${esc(defDate)}" required /></div>
       </div>
-      <div class="row-2">
+      <div class="row-2" style="grid-template-columns:1fr 1fr 1fr">
         <div class="field"><label>${esc(t.invContact)}</label><select name="contactId"><option value="">—</option>${cons.map(c => `<option value="${esc(c.id)}" ${old?.contactId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
         <div class="field"><label>${esc(t.invDiscount)}</label><input name="discount" type="number" min="0" step="any" value="${esc(old?.discount ?? 0)}" /></div>
+        <div class="field"><label>${esc(t.invTax)}</label><input name="taxRate" type="number" min="0" max="100" step="any" value="${esc(old?.taxRate ?? 0)}" /></div>
       </div>
+      <datalist id="invProdList">${prods.map(p => `<option value="${esc(p.name)}"></option>`).join('')}</datalist>
       <div class="field"><label>${esc(t.invItems)}</label><div id="invItemsHost" style="display:grid;gap:8px"></div><button type="button" class="btn soft" id="invAddItem" style="margin-top:6px">${esc(t.invAddItem)}</button></div>
       <div class="field"><label>${esc(t.fields.note)}</label><input name="note" value="${esc(old?.note || '')}" /></div>
       <div class="modal-foot"><strong id="invLiveTotal"></strong><div class="spacer"></div><button type="button" class="btn soft" data-x>${esc(t.cancel)}</button><button class="btn primary" type="submit">${esc(t.save)}</button></div>
@@ -428,12 +436,12 @@
 
     const host = modal.querySelector('#invItemsHost');
     const calcTotal = () => {
-      const total = window.DoDoTaCore.calcInvoiceTotal(items, modal.querySelector('[name="discount"]').value);
+      const total = window.DoDoTaCore.calcInvoiceTotal(items, modal.querySelector('[name="discount"]').value, modal.querySelector('[name="taxRate"]').value);
       modal.querySelector('#invLiveTotal').textContent = `${t.invTotal}: ${fmtNum(total)}`;
     };
     const drawItems = () => {
       host.innerHTML = items.map((it, i) => `<div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;align-items:center">
-        <input data-i="${i}" data-k="name" placeholder="${esc(t.invItemName)}" value="${esc(it.name)}" required />
+        <input data-i="${i}" data-k="name" list="invProdList" placeholder="${esc(t.invItemName)}" value="${esc(it.name)}" required />
         <input data-i="${i}" data-k="qty" type="number" min="0" step="any" placeholder="${esc(t.invQty)}" value="${esc(it.qty)}" required />
         <input data-i="${i}" data-k="price" type="number" min="0" step="any" placeholder="${esc(t.invPrice)}" value="${esc(it.price)}" required />
         <button type="button" class="icon-btn" data-rm="${i}">×</button>
@@ -441,6 +449,14 @@
       host.querySelectorAll('input').forEach(inp => inp.oninput = () => {
         const it = items[+inp.dataset.i], k = inp.dataset.k;
         it[k] = k === 'name' ? inp.value : Number(inp.value);
+        if (k === 'name') {
+          const match = prods.find(p => p.name === inp.value);
+          if (match) {
+            it.price = Number(match.price) || 0;
+            const priceEl = host.querySelector(`input[data-i="${inp.dataset.i}"][data-k="price"]`);
+            if (priceEl) priceEl.value = String(it.price);
+          }
+        }
         calcTotal();
       });
       host.querySelectorAll('[data-rm]').forEach(btn => btn.onclick = () => { if (items.length > 1) { items.splice(+btn.dataset.rm, 1); drawItems(); } });
@@ -448,6 +464,7 @@
     };
     drawItems();
     modal.querySelector('[name="discount"]').oninput = calcTotal;
+    modal.querySelector('[name="taxRate"]').oninput = calcTotal;
     modal.querySelector('#invAddItem').onclick = () => { items.push({ name: '', qty: 1, price: 0 }); drawItems(); };
 
     modal.querySelector('#invForm').onsubmit = e => {
@@ -456,11 +473,12 @@
       const date = parseDateInput(modal.querySelector('[name="date"]').value);
       const contactId = modal.querySelector('[name="contactId"]').value;
       const discount = Math.max(0, Number(modal.querySelector('[name="discount"]').value) || 0);
+      const taxRate = Math.max(0, Math.min(100, Number(modal.querySelector('[name="taxRate"]').value) || 0));
       const note = modal.querySelector('[name="note"]').value.trim();
       if (!date) { notify(t.badDate, true); return; }
       const cleanItems = items.filter(it => String(it.name).trim()).map(it => ({ name: String(it.name).trim(), qty: Math.max(0, Number(it.qty) || 0), price: Math.max(0, Number(it.price) || 0) }));
       if (!cleanItems.length) { notify(t.badNum, true); return; }
-      const rec = { number, date, contactId, discount, note, items: cleanItems, status: old?.status || 'unpaid' };
+      const rec = { number, date, contactId, discount, taxRate, note, items: cleanItems, status: old?.status || 'unpaid' };
       if (old) Object.assign(old, rec);
       else arr('invoices').push({ id: uid(), ...rec });
       save(); close(); show('invoices'); notify(t.saved);
@@ -496,7 +514,8 @@
     if (!inv) return;
     const c = arr('contacts').find(x => x.id === inv.contactId);
     const sub = (inv.items || []).reduce((s, it) => s + it.qty * it.price, 0);
-    const total = Math.max(0, sub - (Number(inv.discount) || 0));
+    const total = window.DoDoTaCore.calcInvoiceTotal(inv.items || [], inv.discount, inv.taxRate);
+    const taxAmt = Math.max(0, total - Math.max(0, sub - (Number(inv.discount) || 0)));
     const modal = document.createElement('div');
     modal.className = 'overlay open print-modal'; modal.style.zIndex = '1200';
     modal.innerHTML = `<div class="modal finance-editor"><div class="modal-head no-print"><h3>${esc(t.invNum)}: ${esc(inv.number)}</h3><div style="display:flex;gap:6px"><button class="btn primary" id="doPrintInv">${esc(t.printInv)}</button><button class="icon-btn" data-x>×</button></div></div>
@@ -505,7 +524,7 @@
         ${c ? `<p><strong>${esc(t.invContact)}:</strong> ${esc(c.name)} ${c.phone ? `(${esc(c.phone)})` : ''}</p>` : ''}
         <table class="table" style="margin-top:10px"><thead><tr><th>${esc(t.invItemName)}</th><th>${esc(t.invQty)}</th><th>${esc(t.invPrice)}</th><th>${esc(t.invTotal)}</th></tr></thead>
         <tbody>${(inv.items || []).map(it => `<tr><td>${esc(it.name)}</td><td>${fmtNum(it.qty)}</td><td>${fmtNum(it.price)}</td><td>${fmtNum(it.qty * it.price)}</td></tr>`).join('')}</tbody></table>
-        <div style="margin-top:12px;text-align:end"><div>${esc(t.invDiscount)}: ${fmtNum(inv.discount || 0)}</div><strong style="font-size:16px">${esc(t.invTotal)}: ${fmtNum(total)}</strong></div>
+        <div style="margin-top:12px;text-align:end"><div>${esc(t.invDiscount)}: ${fmtNum(inv.discount || 0)}</div>${inv.taxRate ? `<div>${esc(t.invTax)} (${fmtNum(inv.taxRate)}%): ${fmtNum(taxAmt)}</div>` : ''}<strong style="font-size:16px">${esc(t.invTotal)}: ${fmtNum(total)}</strong></div>
         ${inv.note ? `<p class="muted small" style="margin-top:8px">${esc(inv.note)}</p>` : ''}
       </div>
     </div>`;
@@ -550,9 +569,13 @@
     } else if (key === 'invoices') {
       if (item.status === 'paid') return;
       item.status = 'paid';
-      const sub = (item.items || []).reduce((s, it) => s + it.qty * it.price, 0);
-      const total = Math.max(0, sub - (Number(item.discount) || 0));
+      const total = window.DoDoTaCore.calcInvoiceTotal(item.items || [], item.discount, item.taxRate);
       if (total > 0 && ctx.addTx) ctx.addTx({ type: 'income', amount: total, categoryKey: 'sales', contactId: item.contactId, note: `${t.tabs.invoices} ${item.number}` });
+      const prods = arr('products');
+      for (const it of (item.items || [])) {
+        const p = prods.find(x => x.name === it.name);
+        if (p && Number.isFinite(Number(p.stock))) p.stock = Math.max(0, Number(p.stock) - (Number(it.qty) || 0));
+      }
     }
     save(); show(key); notify(t.txRecorded);
   }
@@ -615,9 +638,12 @@
         const roleTxt = x.role === 'customer' ? t.roleCust : x.role === 'supplier' ? t.roleSup : t.roleOther;
         return `<article class="finance-record"><div class="finance-record-head"><div><h4>${esc(x.name)}</h4><small>${esc(roleTxt)}${x.phone ? ` · ${esc(x.phone)}` : ''}</small></div><span class="finance-record-icon">👤</span></div><div class="finance-record-details"><div><span>${esc(t.received)}</span><b>${fmtNum(inc)}</b></div><div><span>${esc(t.paidOut)}</span><b>${fmtNum(exp)}</b></div><div><span>${esc(t.netLedger)}</span><b>${fmtNum(inc - exp)}</b></div></div><div class="finance-record-actions"><button class="btn primary" data-ledger="${esc(x.id)}">${esc(t.ledgerBtn)}</button><button class="btn soft" data-edit="${esc(x.id)}">${esc(t.edit)}</button><button class="btn danger" data-del="${esc(x.id)}">${esc(t.del)}</button></div></article>`;
       }
+      if (key === 'products') {
+        const low = Number(x.minStock) > 0 && Number(x.stock) <= Number(x.minStock);
+        return `<article class="finance-record"><div class="finance-record-head"><div><h4>${esc(x.name)}</h4><small>${x.sku ? `SKU: ${esc(x.sku)}` : esc(t.tabs.products)}${low ? ` · <span style="color:var(--danger,#ff5d7a)">${esc(t.lowStock)}</span>` : ''}</small></div><span class="finance-record-icon">📦</span></div><div class="finance-record-details"><div><span>${esc(t.fields.price)}</span><b>${fmtNum(x.price)}</b></div><div><span>${esc(t.fields.stock)}</span><b class="${low ? 'negative' : ''}">${fmtNum(x.stock)} ${esc(x.unit || '')}</b></div></div><div class="finance-record-actions"><button class="btn soft" data-edit="${esc(x.id)}">${esc(t.edit)}</button><button class="btn danger" data-del="${esc(x.id)}">${esc(t.del)}</button></div></article>`;
+      }
       if (key === 'invoices') {
-        const sub = (x.items || []).reduce((s, it) => s + it.qty * it.price, 0);
-        const total = Math.max(0, sub - (Number(x.discount) || 0));
+        const total = window.DoDoTaCore.calcInvoiceTotal(x.items || [], x.discount, x.taxRate);
         return `<article class="finance-record"><div class="finance-record-head"><div><h4>${esc(x.number)} · ${esc(conNameOf(x.contactId))}</h4><small>${esc(fmtDate(x.date))}</small></div><span class="finance-record-icon">🧾</span></div><div class="finance-record-details"><div><span>${esc(t.invTotal)}</span><b>${fmtNum(total)}</b></div><div><span>${esc(t.fields.status)}</span><b>${esc(x.status === 'paid' ? t.stPaid : t.stUnpaid)}</b></div></div><div class="finance-record-actions">${x.status !== 'paid' ? `<button class="btn primary" data-act="${esc(x.id)}">${esc(t.payInv)}</button>` : ''}<button class="btn soft" data-print="${esc(x.id)}">${esc(t.printInv)}</button><button class="btn soft" data-edit="${esc(x.id)}">${esc(t.edit)}</button><button class="btn danger" data-del="${esc(x.id)}">${esc(t.del)}</button></div></article>`;
       }
 
