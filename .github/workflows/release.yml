@@ -207,18 +207,18 @@ jobs:
             cat > notes.md <<EOF
           ## DoDoTa $VER
 
-          | | Download |
+          | Platform | Download |
           |---|---|
-          | Windows (installer) | DoDoTa-Windows-Setup.exe |
-          | Windows (portable) | DoDoTa-Windows-Portable.exe |
-          | Android | DoDoTa-Android.apk |
-          | Linux (any distro) | DoDoTa-Linux-x86_64.AppImage |
-          | Linux (Debian / Ubuntu) | DoDoTa-Linux-amd64.deb |
+          | 🪟 Windows (installer) | [DoDoTa-Windows-Setup.exe](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/DoDoTa-Windows-Setup.exe) |
+          | 🪟 Windows (portable) | [DoDoTa-Windows-Portable.exe](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/DoDoTa-Windows-Portable.exe) |
+          | 🤖 Android | [DoDoTa-Android.apk](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/DoDoTa-Android.apk) |
+          | 🐧 Linux (any distro) | [DoDoTa-Linux-x86_64.AppImage](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/DoDoTa-Linux-x86_64.AppImage) |
+          | 🐧 Linux (Debian / Ubuntu) | [DoDoTa-Linux-amd64.deb](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/DoDoTa-Linux-amd64.deb) |
           EOF
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DoDoTa $VER" --notes-file notes.md
           fi
       - name: Upload files
         run: |
           FILES="dl/windows/* dl/linux/*"
-          if [ "${{ needs.android.outputs.signed }}" = "true" ] && ls dl/android/*.apk >/dev/null 2>&1; then FILES="$FILES dl/android/*.apk"; else echo "::warning::Android APK not published (signing key missing or Android build failed)"; fi
+          if ls dl/android/*.apk >/dev/null 2>&1; then FILES="$FILES dl/android/*.apk"; else echo "::warning::Android APK not found"; fi
           gh release upload "$TAG" $FILES --clobber -R "$GITHUB_REPOSITORY"
