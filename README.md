@@ -12,8 +12,6 @@
 
 فارسی و انگلیسی · تقویم شمسی و میلادی
 
-<img src="docs/screenshot-dark.png" alt="DoDoTa on desktop" height="360">&nbsp;&nbsp;<img src="docs/screenshot-mobile.png" alt="DoDoTa on Android" height="360">
-
 </div>
 
 ---

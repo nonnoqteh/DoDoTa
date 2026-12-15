@@ -12,8 +12,6 @@ Track your accounts, transactions, contacts, invoices, and installments in one p
 
 English and Persian · Gregorian and Persian (Jalali) calendars
 
-<img src="docs/screenshot-en.png" alt="DoDoTa on desktop" height="360">&nbsp;&nbsp;<img src="docs/screenshot-mobile-en.png" alt="DoDoTa on Android" height="360">
-
 </div>
 
 ---

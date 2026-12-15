@@ -789,7 +789,7 @@
     if (button) button.disabled = true;
     if (status) status.textContent = 'در حال بررسی نسخه منتشرشده…';
     try {
-      const response = await fetch('https://api.github.com/repos/sarenkaido/drafter/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+      const response = await fetch('https://api.github.com/repos/nonnoqteh/DoDoTa/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const release = await response.json(), latest = String(release.tag_name || '').replace(/^v/, ''), current = '1.4.3';
       if (!/^\d+\.\d+\.\d+$/.test(latest)) throw new Error('Invalid version');
@@ -797,13 +797,13 @@
         if (status) status.textContent = `نسخه جدید ${latest} منتشر شده است.`;
         let link = $('#openLatestRelease');
         if (!link) { link = document.createElement('a'); link.id = 'openLatestRelease'; link.className = 'btn soft'; link.textContent = 'دریافت نسخه جدید'; status?.parentElement?.appendChild(link); }
-        link.href = release.html_url || 'https://github.com/sarenkaido/drafter/releases/latest'; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        link.href = release.html_url || 'https://github.com/nonnoqteh/DoDoTa/releases/latest'; link.target = '_blank'; link.rel = 'noopener noreferrer';
       } else if (status) status.textContent = `برنامه به‌روز است. نسخه فعلی: ${current}`;
     } catch (e) {
       if (status) status.textContent = 'بررسی به‌روزرسانی ناموفق بود. اتصال اینترنت را بررسی کنید.';
       let link = $('#openLatestRelease');
       if (!link) { link = document.createElement('a'); link.id = 'openLatestRelease'; link.className = 'btn soft'; link.textContent = 'صفحه انتشارها'; status?.parentElement?.appendChild(link); }
-      link.href = 'https://github.com/sarenkaido/drafter/releases/latest'; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      link.href = 'https://github.com/nonnoqteh/DoDoTa/releases/latest'; link.target = '_blank'; link.rel = 'noopener noreferrer';
     } finally { if (button) button.disabled = false; }
   }
 
