@@ -826,7 +826,7 @@
     try {
       const response = await fetch('https://api.github.com/repos/nonnoqteh/DoDoTa/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
       if (!response.ok) throw new Error('HTTP ' + response.status);
-      const release = await response.json(), latest = String(release.tag_name || '').replace(/^v/, ''), current = '1.4.4';
+      const release = await response.json(), latest = String(release.tag_name || '').replace(/^v/, ''), current = '1.4.5';
       if (!/^\d+\.\d+\.\d+$/.test(latest)) throw new Error('Invalid version');
       const url = release.html_url || 'https://github.com/nonnoqteh/DoDoTa/releases/latest';
       if (compareVersions(latest, current) > 0) {

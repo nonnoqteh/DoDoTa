@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.5
+
+- Stability hardening: chunked Base64 encoding for large encrypted backups, `flushSave` on app close/hide, full Rial/Toman conversion across accounts/transfers/recurring/products/invoices, strict Gregorian date validation, and DST-safe due-date reminders
+
+
 ## 1.4.4
 
 - Custom DoDoTa accounting app logo and refreshed icons across Windows, Android, Linux, and iOS
