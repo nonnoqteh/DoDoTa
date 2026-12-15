@@ -12,6 +12,7 @@
     loadReceipt: (fileName) => invoke('load_receipt', { fileName }),
     deleteReceipt: (fileName) => invoke('delete_receipt', { fileName }),
     setLang: (lang) => invoke('set_tray_lang', { lang }),
+    openUrl: (url) => invoke('open_external_url', { url }),
     openDataFolder: () => invoke('open_data_folder'),
   };
 })();

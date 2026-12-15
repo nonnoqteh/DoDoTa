@@ -381,6 +381,22 @@ fn set_tray_lang(app: AppHandle, lang: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
+    if !url.starts_with("https://github.com/nonnoqteh/DoDoTa") {
+        return Err("unsupported url".into());
+    }
+    #[cfg(desktop)]
+    {
+        app.opener().open_url(url, None::<String>).map_err(|e| e.to_string())
+    }
+    #[cfg(mobile)]
+    {
+        let _ = (app, url);
+        Err("open url from browser".into())
+    }
+}
+
+#[tauri::command]
 fn open_data_folder(app: AppHandle) -> Result<(), String> {
     #[cfg(desktop)]
     {
@@ -495,7 +511,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![load_data, save_data, export_file, import_file, save_receipt, load_receipt, delete_receipt, set_tray_lang, open_data_folder, windows_hello_available, windows_hello_verify, biometric_available, biometric_verify])
+        .invoke_handler(tauri::generate_handler![load_data, save_data, export_file, import_file, save_receipt, load_receipt, delete_receipt, set_tray_lang, open_external_url, open_data_folder, windows_hello_available, windows_hello_verify, biometric_available, biometric_verify])
         .run(tauri::generate_context!())
         .expect("error while running DoDoTa");
 }

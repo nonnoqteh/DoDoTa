@@ -807,24 +807,38 @@
   }
   async function checkForUpdates() {
     const status = $('#updateStatus'), button = $('#checkUpdate');
+    const en = lang() === 'en';
     if (button) button.disabled = true;
-    if (status) status.textContent = 'در حال بررسی نسخه منتشرشده…';
+    if (status) status.textContent = en ? 'Checking latest release…' : 'در حال بررسی نسخه منتشرشده…';
+    const openLink = url => {
+      let link = $('#openLatestRelease');
+      if (!link) {
+        link = document.createElement('button');
+        link.type = 'button'; link.id = 'openLatestRelease'; link.className = 'btn soft';
+        status?.parentElement?.appendChild(link);
+      }
+      link.textContent = en ? 'Open Releases' : 'صفحه انتشارها / دانلود';
+      link.onclick = () => {
+        if (window.api?.openUrl) window.api.openUrl(url).catch(() => window.open(url, '_blank', 'noopener,noreferrer'));
+        else window.open(url, '_blank', 'noopener,noreferrer');
+      };
+    };
     try {
       const response = await fetch('https://api.github.com/repos/nonnoqteh/DoDoTa/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const release = await response.json(), latest = String(release.tag_name || '').replace(/^v/, ''), current = '1.4.3';
       if (!/^\d+\.\d+\.\d+$/.test(latest)) throw new Error('Invalid version');
+      const url = release.html_url || 'https://github.com/nonnoqteh/DoDoTa/releases/latest';
       if (compareVersions(latest, current) > 0) {
-        if (status) status.textContent = `نسخه جدید ${latest} منتشر شده است.`;
-        let link = $('#openLatestRelease');
-        if (!link) { link = document.createElement('a'); link.id = 'openLatestRelease'; link.className = 'btn soft'; link.textContent = 'دریافت نسخه جدید'; status?.parentElement?.appendChild(link); }
-        link.href = release.html_url || 'https://github.com/nonnoqteh/DoDoTa/releases/latest'; link.target = '_blank'; link.rel = 'noopener noreferrer';
-      } else if (status) status.textContent = `برنامه به‌روز است. نسخه فعلی: ${current}`;
+        if (status) status.textContent = en ? `New version ${latest} is available!` : `نسخه جدید ${latest} منتشر شده است.`;
+        openLink(url);
+      } else {
+        if (status) status.textContent = en ? `Up to date (v${current}).` : `برنامه به‌روز است. نسخه فعلی: ${current}`;
+        openLink(url);
+      }
     } catch (e) {
-      if (status) status.textContent = 'بررسی به‌روزرسانی ناموفق بود. اتصال اینترنت را بررسی کنید.';
-      let link = $('#openLatestRelease');
-      if (!link) { link = document.createElement('a'); link.id = 'openLatestRelease'; link.className = 'btn soft'; link.textContent = 'صفحه انتشارها'; status?.parentElement?.appendChild(link); }
-      link.href = 'https://github.com/nonnoqteh/DoDoTa/releases/latest'; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      if (status) status.textContent = en ? `Update check failed (${e.message || 'network error'}).` : `بررسی به‌روزرسانی ناموفق بود (${e.message || 'خطای شبکه'}).`;
+      openLink('https://github.com/nonnoqteh/DoDoTa/releases/latest');
     } finally { if (button) button.disabled = false; }
   }
 
