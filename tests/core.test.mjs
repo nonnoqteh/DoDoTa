@@ -137,3 +137,19 @@ test('DoDoTaCore.calcInvoiceTotal applies taxRate after discount and cleanData k
   assert.equal(cleaned.products[0].stock, 10);
   assert.equal(cleaned.invoices[0].taxRate, 9);
 });
+
+test('J.parse and DoDoTaCore.cleanData reject impossible Gregorian dates like Feb 30', () => {
+  assert.equal(J.parse('2026-02-30'), null);
+  assert.equal(J.parse('2024-02-29'), '2024-02-29');
+  assert.equal(J.parse('2025-02-29'), null);
+
+  const cleaned = plain(DoDoTaCore.cleanData({
+    categories: [],
+    transactions: [
+      { id: 'ok', type: 'expense', amount: 10, date: '2026-02-28' },
+      { id: 'bad1', type: 'expense', amount: 10, date: '2026-02-30' },
+      { id: 'bad2', type: 'expense', amount: 10, date: '2026-04-31' },
+    ],
+  }));
+  assert.deepEqual(cleaned.transactions.map(x => x.id), ['ok']);
+});

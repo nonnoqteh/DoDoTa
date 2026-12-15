@@ -101,7 +101,8 @@
       if (!m) return null;
       const y = +m[1], mo = +m[2], d = +m[3];
       if (y > 1700) { // gregorian
-        if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+        const maxD = new Date(y, mo, 0).getDate();
+        if (mo < 1 || mo > 12 || d < 1 || d > maxD) return null;
         return `${y}-${pad(mo)}-${pad(d)}`;
       }
       if (mo < 1 || mo > 12 || d < 1 || d > J.monthLength(y, mo)) return null;

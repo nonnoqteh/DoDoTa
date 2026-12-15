@@ -10,6 +10,12 @@
   const cleanLabel = v => String(v ?? '').replace(/[<>&"'`]/g, '').trim().slice(0, 10);
   const cleanIcon = v => (typeof v === 'string' && v.length <= 12 && !/[<>&"'`]/.test(v) && v.trim() ? v : '✨');
   const isValidReceipt = v => typeof v === 'string' && (SAFE_IMG.test(v) || SAFE_RECEIPT_FILE.test(v));
+  function isValidIsoDate(s) {
+    if (typeof s !== 'string' || !ISO_DATE.test(s)) return false;
+    const [y, m, d] = s.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() + 1 === m && dt.getUTCDate() === d;
+  }
 
   function csvCell(v) {
     let s = String(v ?? '');
@@ -67,7 +73,7 @@
       if (!x || typeof x !== 'object' || !SAFE_ID.test(String(x.id)) || txIds.has(String(x.id))) continue;
       const amount = Number(x.amount);
       if (!Number.isFinite(amount) || amount <= 0 || amount > 1e15) continue;
-      if (typeof x.date !== 'string' || !ISO_DATE.test(x.date) || isNaN(Date.parse(x.date))) continue;
+      if (!isValidIsoDate(x.date)) continue;
       txIds.add(String(x.id));
       const tx = {
         id: String(x.id), type: x.type === 'income' ? 'income' : 'expense', amount, date: x.date,

@@ -101,12 +101,19 @@
       const next = sel.value;
       if (previous !== next && ['toman', 'rial'].includes(previous) && ['toman', 'rial'].includes(next)) {
         const factor = previous === 'rial' ? 0.1 : 10;
-        const monetaryKeys = new Set(['amount', 'total', 'limit', 'price', 'initialPrice']);
-        for (const key of ['transactions', 'installments', 'budgets', 'checks', 'debts', 'assets']) {
+        const round2 = v => Math.round(v * factor * 100) / 100;
+        const monetaryKeys = new Set(['amount', 'total', 'limit', 'price', 'initialPrice', 'balance']);
+        for (const key of ['transactions', 'installments', 'budgets', 'checks', 'debts', 'assets', 'accounts', 'transfers', 'recurring', 'products']) {
           for (const row of (state.data[key] || [])) {
             for (const field of monetaryKeys) {
-              if (typeof row[field] === 'number' && Number.isFinite(row[field])) row[field] = Math.round(row[field] * factor * 100) / 100;
+              if (typeof row[field] === 'number' && Number.isFinite(row[field])) row[field] = round2(row[field]);
             }
+          }
+        }
+        for (const inv of (state.data.invoices || [])) {
+          if (typeof inv.discount === 'number' && Number.isFinite(inv.discount)) inv.discount = round2(inv.discount);
+          for (const it of (inv.items || [])) {
+            if (typeof it.price === 'number' && Number.isFinite(it.price)) it.price = round2(it.price);
           }
         }
         toast(next === 'toman' ? 'همه مبالغ از ریال به تومان تبدیل شدند.' : 'همه مبالغ از تومان به ریال تبدیل شدند.');
@@ -231,7 +238,10 @@
   const TD = () => Cal.today();
   const resetToToday = () => { const d = TD(); state.month = { y: d.y, m: d.m }; state.year = d.y; };
   let saveTimer;
-  const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => api.save(state.data), 150); };
+  const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; api.save(state.data); }, 150); };
+  const flushSave = () => { if (saveTimer && state.data) { clearTimeout(saveTimer); saveTimer = null; api.save(state.data); } };
+  window.addEventListener('beforeunload', flushSave);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
   const catName = c => (c.key && DEFAULT_CATS[c.key] ? DEFAULT_CATS[c.key][lang] : c.name);
   const catById = id => state.data.categories.find(c => c.id === id) || { name: t('uncategorized'), icon: '❔', color: '#a3a9b8', type: 'expense' };
 
@@ -950,7 +960,11 @@
       m.querySelector('input').focus();
     });
   }
-  const toB64 = u8 => btoa(String.fromCharCode(...u8));
+  const toB64 = u8 => {
+    let bin = '';
+    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+    return btoa(bin);
+  };
   const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   async function deriveAesKey(password, salt, usage) {
     const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);

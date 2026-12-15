@@ -698,7 +698,7 @@
       ...arr('debts').filter(x => x.status !== 'settled').map(x => ({ ...x, kindLabel: t.tabs.debts })),
     ];
     return all.filter(x => x.due).map(x => {
-      const d = new Date(x.due + 'T00:00:00'), days = Math.ceil((d - today) / 86400000);
+      const d = new Date(x.due + 'T00:00:00'), days = Math.round((d - today) / 86400000);
       return { ...x, days };
     }).filter(x => x.days >= 0 && x.days <= 30).sort((a, b) => a.days - b.days);
   }
