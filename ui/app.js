@@ -251,6 +251,7 @@
     const txIds = new Set();
     const transactions = [];
     const SAFE_IMG = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]{1,420000}$/;
+    const SAFE_RECEIPT_FILE = /^[A-Za-z0-9_-]{1,64}\.(jpg|jpeg|png|webp)$/;
     for (const x of d.transactions) {
       if (!x || typeof x !== 'object' || !SAFE_ID.test(String(x.id)) || txIds.has(String(x.id))) continue;
       const amount = Number(x.amount);
@@ -265,7 +266,7 @@
       };
       if (SAFE_ID.test(String(x.accountId || ''))) tx.accountId = String(x.accountId);
       if (SAFE_ID.test(String(x.contactId || ''))) tx.contactId = String(x.contactId);
-      if (typeof x.receipt === 'string' && SAFE_IMG.test(x.receipt)) tx.receipt = x.receipt;
+      if (typeof x.receipt === 'string' && (SAFE_IMG.test(x.receipt) || SAFE_RECEIPT_FILE.test(x.receipt))) tx.receipt = x.receipt;
       transactions.push(tx);
     }
     const safeRows = key => Array.isArray(d[key]) ? d[key].filter(x => x && typeof x === 'object').slice(0, 5000).map(x => {
@@ -373,6 +374,7 @@
     const s = state.data.settings;
     lang = s.lang === 'en' ? 'en' : 'fa';
     Cal.set(s.calendar, lang);
+    api.setLang?.(lang);
     const root = document.documentElement;
     root.lang = lang;
     root.dir = isFa() ? 'rtl' : 'ltr';
@@ -474,7 +476,15 @@
       </div>
     </div>`;
   }
-  function showReceiptModal(src) {
+  async function resolveReceipt(val) {
+    if (!val) return '';
+    if (val.startsWith('data:image/')) return val;
+    if (api.loadReceipt) return (await api.loadReceipt(val).catch(() => null)) || '';
+    return '';
+  }
+  async function showReceiptModal(srcOrFile) {
+    const src = await resolveReceipt(srcOrFile);
+    if (!src) return toast(isFa() ? 'فایل رسید پیدا نشد.' : 'Receipt file not found.', { error: true });
     const m = document.createElement('div');
     m.className = 'overlay open'; m.style.zIndex = '1100';
     m.innerHTML = `<div class="modal small-modal"><div class="modal-head"><h3>${isFa() ? 'تصویر رسید' : 'Receipt Image'}</h3><button class="icon-btn" data-x>×</button></div><img alt="receipt" style="width:100%;max-height:70vh;object-fit:contain;border-radius:10px" /></div>`;
@@ -844,11 +854,14 @@
       reader.readAsDataURL(file);
     });
   }
-  function syncReceiptUI() {
+  async function syncReceiptUI() {
     const prev = $('#txReceiptPreview'), clr = $('#txReceiptClear');
     if (!prev || !clr) return;
-    if (tm.receipt) { prev.src = tm.receipt; prev.style.display = 'block'; clr.style.display = ''; }
-    else { prev.removeAttribute('src'); prev.style.display = 'none'; clr.style.display = 'none'; }
+    if (tm.receipt) {
+      const src = await resolveReceipt(tm.receipt);
+      if (src) { prev.src = src; prev.style.display = 'block'; clr.style.display = ''; return; }
+    }
+    prev.removeAttribute('src'); prev.style.display = 'none'; clr.style.display = 'none';
   }
   $('#txReceipt')?.addEventListener('change', async e => {
     const f = e.target.files?.[0];
@@ -888,22 +901,31 @@
     openModal('#txModal');
     setTimeout(() => amountInput.focus(), 60);
   }
-  function saveTx() {
+  async function saveTx() {
     const amount = parseAmount();
     if (!amount) { amountInput.focus(); return toast(t('enterAmount'), { error: true }); }
     if (!tm.cat) return toast(t('pickCat'), { error: true });
+    const txId = tm.editing ? tm.editing.id : uid();
+    const oldReceipt = tm.editing?.receipt;
+    let receiptVal = tm.receipt || undefined;
+    if (receiptVal && receiptVal.startsWith('data:image/') && api.saveReceipt) {
+      try { receiptVal = await api.saveReceipt(txId, receiptVal); } catch { /* keep inline fallback */ }
+    }
+    if (oldReceipt && !oldReceipt.startsWith('data:image/') && oldReceipt !== receiptVal) {
+      api.deleteReceipt?.(oldReceipt).catch(() => {});
+    }
     const rec = {
       type: tm.type, amount, categoryId: tm.cat, date: tm.date, note: $('#txNote').value.trim(),
       accountId: $('#txAccount')?.value || undefined,
       contactId: $('#txContact')?.value || undefined,
-      receipt: tm.receipt || undefined,
+      receipt: receiptVal,
     };
     if (tm.editing) {
       Object.assign(tm.editing, rec);
       if (!rec.accountId) delete tm.editing.accountId;
       if (!rec.contactId) delete tm.editing.contactId;
       if (!rec.receipt) delete tm.editing.receipt;
-    } else state.data.transactions.push({ id: uid(), createdAt: Date.now(), ...rec });
+    } else state.data.transactions.push({ id: txId, createdAt: Date.now(), ...rec });
     tm.lastType = tm.type;
     persist(); closeModal('#txModal');
     // jump to the month of the saved transaction so the user sees it
@@ -982,7 +1004,7 @@
   // ---------- export / import ----------
   const stamp = () => { const p = TD(); return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`; };
   $('#expJson').onclick = async () => {
-    const r = await api.exportFile({ kind: 'json', defaultName: `dodota-backup-${stamp()}.json`, content: JSON.stringify({ app: 'dodota', exportedAt: new Date().toISOString(), ...state.data }, null, 2) });
+    const r = await api.exportFile({ kind: 'json', lang, defaultName: `dodota-backup-${stamp()}.json`, content: JSON.stringify({ app: 'dodota', exportedAt: new Date().toISOString(), ...state.data }, null, 2) });
     if (r.ok) toast(t('backupSaved'));
   };
   const csvCell = v => {
@@ -994,7 +1016,7 @@
     const head = t('csvHead');
     const rows = sortTx(state.data.transactions).reverse().map(x => [J.format(x.date), x.date, isFa() ? typeName(x.type) : x.type, catName(catById(x.categoryId)), x.amount, x.note]);
     const csv = '﻿' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
-    const r = await api.exportFile({ kind: 'csv', defaultName: `dodota-${stamp()}.csv`, content: csv });
+    const r = await api.exportFile({ kind: 'csv', lang, defaultName: `dodota-${stamp()}.csv`, content: csv });
     if (r.ok) toast(t('csvSaved'));
   };
 
@@ -1050,7 +1072,7 @@
   }
 
   $('#impBtn').onclick = async () => {
-    const f = await api.importFile();
+    const f = await api.importFile(lang);
     if (!f.ok) return;
     try {
       if (f.ext === '.json') {
@@ -1173,5 +1195,14 @@
       get view() { return state.view; },
     });
     $('#startupScreen')?.remove();
+    if (api.saveReceipt) {
+      let migrated = false;
+      for (const tx of state.data.transactions) {
+        if (typeof tx.receipt === 'string' && tx.receipt.startsWith('data:image/')) {
+          try { tx.receipt = await api.saveReceipt(tx.id, tx.receipt); migrated = true; } catch { /* keep inline */ }
+        }
+      }
+      if (migrated) persist();
+    }
   })();
 })();

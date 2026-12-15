@@ -108,3 +108,15 @@ test('Jalali recurring yearly date clamps leap-day 1403/12/30 to 1404/12/29', ()
   const nextIso = J.toISO(jNext.jy + 1, jNext.jm, d);
   assert.deepEqual(plain(J.toJ(nextIso)), { jy: 1404, jm: 12, jd: 29 });
 });
+
+test('Receipt validation accepts safe filenames and valid data URLs, rejects traversal', () => {
+  const SAFE_IMG = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]{1,420000}$/;
+  const SAFE_RECEIPT_FILE = /^[A-Za-z0-9_-]{1,64}\.(jpg|jpeg|png|webp)$/;
+  const isValidReceipt = v => typeof v === 'string' && (SAFE_IMG.test(v) || SAFE_RECEIPT_FILE.test(v));
+
+  assert.equal(isValidReceipt('tx_abc-123.jpg'), true);
+  assert.equal(isValidReceipt('data:image/jpeg;base64,/9j/4AAQ'), true);
+  assert.equal(isValidReceipt('../secret.jpg'), false);
+  assert.equal(isValidReceipt('tx1.svg'), false);
+  assert.equal(isValidReceipt('data:text/html;base64,PGI+'), false);
+});

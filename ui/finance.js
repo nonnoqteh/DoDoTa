@@ -153,10 +153,10 @@
   const fmtNum = n => new Intl.NumberFormat(lang() === 'fa' ? 'fa-IR' : 'en-US', { maximumFractionDigits: 2 }).format(Number(n) || 0);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const tauri = () => window.__TAURI__;
-  async function invoke(command) {
+  async function invoke(command, args) {
     const fn = tauri()?.core?.invoke;
     if (!fn) throw new Error('Native bridge unavailable.');
-    return fn(command);
+    return fn(command, args);
   }
   function notify(msg, error = false) { if (ctx?.toast) ctx.toast(msg, { error }); else alert(msg); }
   async function askConfirm(title, text, okLabel = T().del, cls = 'danger') {
@@ -744,7 +744,7 @@
         button.style.display = 'inline-flex';
         button.onclick = async () => {
           button.disabled = true; $('#financeHelloError').textContent = 'در انتظار تأیید Windows Hello…';
-          try { if (await invoke('windows_hello_verify')) unlockSuccess(); else $('#financeHelloError').textContent = 'تأیید انجام نشد؛ با رمز ورود ادامه دهید.'; }
+          try { if (await invoke('windows_hello_verify', { lang: lang() })) unlockSuccess(); else $('#financeHelloError').textContent = 'تأیید انجام نشد؛ با رمز ورود ادامه دهید.'; }
           catch (e) { $('#financeHelloError').textContent = 'Windows Hello در دسترس نیست.'; }
           finally { button.disabled = false; }
         };
@@ -759,7 +759,7 @@
         button.style.display = 'inline-flex';
         button.onclick = async () => {
           button.disabled = true; $('#financeHelloError').textContent = 'در انتظار تأیید بیومتریک…';
-          try { if (await invoke('biometric_verify')) unlockSuccess(); else $('#financeHelloError').textContent = 'تأیید انجام نشد؛ با رمز ادامه دهید.'; }
+          try { if (await invoke('biometric_verify', { lang: lang() })) unlockSuccess(); else $('#financeHelloError').textContent = 'تأیید انجام نشد؛ با رمز ادامه دهید.'; }
           catch (e) { $('#financeHelloError').textContent = 'بیومتریک ناموفق بود؛ با رمز ادامه دهید.'; }
           finally { button.disabled = false; }
         };
@@ -842,7 +842,7 @@
     try {
       const available = await invoke('biometric_available');
       if (!available) { status.textContent = 'حسگر بیومتریک در این دستگاه در دسترس نیست.'; return; }
-      await invoke('biometric_verify'); ctx.data.settings.biometricEnabled = true; save();
+      await invoke('biometric_verify', { lang: lang() }); ctx.data.settings.biometricEnabled = true; save();
       status.textContent = 'ورود بیومتریک فعال شد؛ رمز عددی همچنان به‌عنوان راه جایگزین باقی می‌ماند.';
       initBiometricUnlock();
     } catch (e) { status.textContent = 'فعال‌سازی بیومتریک لغو شد یا در دسترس نیست.'; }
@@ -914,7 +914,7 @@
         : '<p class="muted small">Windows Hello در این دستگاه در دسترس نیست.</p>';
       $('#helloTest')?.addEventListener('click', async () => {
         const s = $('#helloTestStatus'); s.textContent = 'در انتظار تأیید…';
-        try { s.textContent = (await invoke('windows_hello_verify')) ? 'تأیید موفق بود.' : 'تأیید لغو شد.'; }
+        try { s.textContent = (await invoke('windows_hello_verify', { lang: lang() })) ? 'تأیید موفق بود.' : 'تأیید لغو شد.'; }
         catch (e) { s.textContent = 'خطا در اجرای Windows Hello.'; }
       });
     } catch (e) { host.innerHTML = '<p class="muted small">امکان بررسی Windows Hello وجود ندارد.</p>'; }

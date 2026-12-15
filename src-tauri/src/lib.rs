@@ -11,6 +11,69 @@ const DATA_FILE: &str = "dodota-data.json";
 const LEGACY_DATA_FILE: &str = "daftar-data.json";
 
 struct LastBackup(Mutex<String>);
+#[cfg(desktop)]
+struct TrayItems {
+    show: tauri::menu::MenuItem<tauri::Wry>,
+    quit: tauri::menu::MenuItem<tauri::Wry>,
+    tray: tauri::tray::TrayIcon<tauri::Wry>,
+}
+
+fn is_en(lang: Option<&str>) -> bool {
+    matches!(lang, Some("en"))
+}
+
+fn is_safe_id(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn is_safe_receipt_name(s: &str) -> bool {
+    let Some((stem, ext)) = s.rsplit_once('.') else { return false };
+    is_safe_id(stem) && matches!(ext, "jpg" | "jpeg" | "png" | "webp")
+}
+
+fn base64_decode(input: &str) -> Result<Vec<u8>, String> {
+    let clean: Vec<u8> = input.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+    if clean.len() % 4 != 0 {
+        return Err("invalid base64 length".into());
+    }
+    let val = |b: u8| -> Result<u8, String> {
+        match b {
+            b'A'..=b'Z' => Ok(b - b'A'),
+            b'a'..=b'z' => Ok(b - b'a' + 26),
+            b'0'..=b'9' => Ok(b - b'0' + 52),
+            b'+' => Ok(62),
+            b'/' => Ok(63),
+            _ => Err("invalid base64 character".into()),
+        }
+    };
+    let mut out = Vec::with_capacity(clean.len() * 3 / 4);
+    for chunk in clean.chunks_exact(4) {
+        let (a, b) = (val(chunk[0])?, val(chunk[1])?);
+        let pad2 = chunk[2] == b'=';
+        let pad3 = chunk[3] == b'=';
+        let c = if pad2 { 0 } else { val(chunk[2])? };
+        let d = if pad3 { 0 } else { val(chunk[3])? };
+        out.push((a << 2) | (b >> 4));
+        if !pad2 { out.push((b << 4) | (c >> 2)); }
+        if !pad3 { out.push((c << 6) | d); }
+    }
+    Ok(out)
+}
+
+fn base64_encode(bytes: &[u8]) -> String {
+    const TBL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as usize;
+        let b1 = *chunk.get(1).unwrap_or(&0) as usize;
+        let b2 = *chunk.get(2).unwrap_or(&0) as usize;
+        out.push(TBL[b0 >> 2] as char);
+        out.push(TBL[((b0 & 3) << 4) | (b1 >> 4)] as char);
+        out.push(if chunk.len() > 1 { TBL[((b1 & 15) << 2) | (b2 >> 6)] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TBL[b2 & 63] as char } else { '=' });
+    }
+    out
+}
 
 fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let d = app.path().app_data_dir().map_err(|e| e.to_string())?;
@@ -101,8 +164,9 @@ fn save_data(app: AppHandle, data: Value, last: State<LastBackup>) -> Result<boo
 }
 
 #[tauri::command]
-async fn export_file(app: AppHandle, content: String, default_name: String, kind: String) -> Result<Value, String> {
-    let mut dlg = app.dialog().file().set_title("ذخیره خروجی").set_file_name(&default_name);
+async fn export_file(app: AppHandle, content: String, default_name: String, kind: String, lang: Option<String>) -> Result<Value, String> {
+    let title = if is_en(lang.as_deref()) { "Save export" } else { "ذخیره خروجی" };
+    let mut dlg = app.dialog().file().set_title(title).set_file_name(&default_name);
     dlg = if kind == "csv" {
         dlg.add_filter("CSV (Excel)", &["csv"])
     } else {
@@ -122,11 +186,12 @@ async fn export_file(app: AppHandle, content: String, default_name: String, kind
 }
 
 #[tauri::command]
-async fn import_file(app: AppHandle) -> Result<Value, String> {
+async fn import_file(app: AppHandle, lang: Option<String>) -> Result<Value, String> {
+    let title = if is_en(lang.as_deref()) { "Select file to import" } else { "انتخاب فایل برای ورود" };
     let picked = app
         .dialog()
         .file()
-        .set_title("انتخاب فایل برای ورود")
+        .set_title(title)
         .add_filter("JSON / CSV", &["json", "csv"])
         .blocking_pick_file();
     let Some(fp) = picked else { return Ok(json!({ "ok": false })) };
@@ -183,28 +248,29 @@ fn biometric_available() -> Result<bool, String> {
 
 #[cfg(mobile)]
 #[tauri::command]
-fn biometric_verify(app: AppHandle) -> Result<bool, String> {
+fn biometric_verify(app: AppHandle, lang: Option<String>) -> Result<bool, String> {
     use tauri_plugin_biometric::{AuthOptions, BiometricExt};
+    let en = is_en(lang.as_deref());
     let options = AuthOptions {
         allow_device_credential: true,
-        cancel_title: Some("لغو".to_string()),
+        cancel_title: Some(if en { "Cancel" } else { "لغو" }.to_string()),
         fallback_title: None,
-        title: Some("ورود به دودوتا".to_string()),
-        subtitle: Some("برای باز کردن برنامه هویت خود را تأیید کنید.".to_string()),
+        title: Some(if en { "Unlock DoDoTa" } else { "ورود به دودوتا" }.to_string()),
+        subtitle: Some(if en { "Verify your identity to open the app." } else { "برای باز کردن برنامه هویت خود را تأیید کنید." }.to_string()),
         confirmation_required: Some(false),
         // Encryption fields are unused for sign-in-only biometric authentication.
         data_to_encrypt: None,
         data_to_decrypt: None,
     };
     app.biometric()
-        .authenticate("تأیید هویت برای ورود به دودوتا".to_string(), options)
+        .authenticate(if en { "Verify identity to unlock DoDoTa" } else { "تأیید هویت برای ورود به دودوتا" }.to_string(), options)
         .map(|_| true)
         .map_err(|e| e.to_string())
 }
 
 #[cfg(not(mobile))]
 #[tauri::command]
-fn biometric_verify() -> Result<bool, String> {
+fn biometric_verify(_lang: Option<String>) -> Result<bool, String> {
     Ok(false)
 }
 
@@ -226,12 +292,17 @@ fn windows_hello_available() -> Result<bool, String> {
 
 #[cfg(windows)]
 #[tauri::command]
-fn windows_hello_verify(window: tauri::WebviewWindow) -> Result<bool, String> {
+fn windows_hello_verify(window: tauri::WebviewWindow, lang: Option<String>) -> Result<bool, String> {
     use windows::core::HSTRING;
     use windows::Security::Credentials::UI::{UserConsentVerifier, UserConsentVerificationResult};
 
     let _ = window;
-    let message = HSTRING::from("برای باز کردن دودوتا، هویت خود را با Windows Hello تأیید کنید.");
+    let msg = if is_en(lang.as_deref()) {
+        "Verify your identity with Windows Hello to unlock DoDoTa."
+    } else {
+        "برای باز کردن دودوتا، هویت خود را با Windows Hello تأیید کنید."
+    };
+    let message = HSTRING::from(msg);
     let result = UserConsentVerifier::RequestVerificationAsync(&message)
         .map_err(|e| e.to_string())?
         .join()
@@ -241,8 +312,72 @@ fn windows_hello_verify(window: tauri::WebviewWindow) -> Result<bool, String> {
 
 #[cfg(not(windows))]
 #[tauri::command]
-fn windows_hello_verify() -> Result<bool, String> {
+fn windows_hello_verify(_lang: Option<String>) -> Result<bool, String> {
     Ok(false)
+}
+
+#[tauri::command]
+fn save_receipt(app: AppHandle, id: String, data_url: String) -> Result<String, String> {
+    if !is_safe_id(&id) {
+        return Err("invalid receipt id".into());
+    }
+    let (header, b64) = data_url.split_once(',').ok_or_else(|| "invalid data url".to_string())?;
+    let ext = match header {
+        "data:image/jpeg;base64" => "jpg",
+        "data:image/png;base64" => "png",
+        "data:image/webp;base64" => "webp",
+        _ => return Err("unsupported receipt format".into()),
+    };
+    let bytes = base64_decode(b64)?;
+    if bytes.is_empty() || bytes.len() > 2 * 1024 * 1024 {
+        return Err("receipt size out of range".into());
+    }
+    let rdir = data_dir(&app)?.join("receipts");
+    fs::create_dir_all(&rdir).map_err(|e| e.to_string())?;
+    let name = format!("{id}.{ext}");
+    fs::write(rdir.join(&name), bytes).map_err(|e| e.to_string())?;
+    Ok(name)
+}
+
+#[tauri::command]
+fn load_receipt(app: AppHandle, file_name: String) -> Result<Option<String>, String> {
+    if !is_safe_receipt_name(&file_name) {
+        return Err("invalid receipt file name".into());
+    }
+    let path = data_dir(&app)?.join("receipts").join(&file_name);
+    let Ok(bytes) = fs::read(path) else { return Ok(None) };
+    let mime = match file_name.rsplit_once('.').map(|(_, e)| e) {
+        Some("png") => "image/png",
+        Some("webp") => "image/webp",
+        _ => "image/jpeg",
+    };
+    Ok(Some(format!("data:{mime};base64,{}", base64_encode(&bytes))))
+}
+
+#[tauri::command]
+fn delete_receipt(app: AppHandle, file_name: String) -> Result<(), String> {
+    if !is_safe_receipt_name(&file_name) {
+        return Err("invalid receipt file name".into());
+    }
+    let path = data_dir(&app)?.join("receipts").join(&file_name);
+    if path.exists() {
+        fs::remove_file(path).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_tray_lang(app: AppHandle, lang: String) -> Result<(), String> {
+    #[cfg(desktop)]
+    if let Some(items) = app.try_state::<TrayItems>() {
+        let en = is_en(Some(lang.as_str()));
+        let _ = items.show.set_text(if en { "Show DoDoTa" } else { "نمایش دودوتا" });
+        let _ = items.quit.set_text(if en { "Quit" } else { "خروج کامل" });
+        let _ = items.tray.set_tooltip(Some(if en { "DoDoTa" } else { "دودوتا" }));
+    }
+    #[cfg(not(desktop))]
+    let _ = (app, lang);
+    Ok(())
 }
 
 #[tauri::command]
@@ -355,11 +490,39 @@ pub fn run() {
                 if let Some(icon) = app.default_window_icon() {
                     tray = tray.icon(icon.clone());
                 }
-                tray.build(app)?;
+                let built = tray.build(app)?;
+                app.manage(TrayItems { show, quit, tray: built });
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![load_data, save_data, export_file, import_file, open_data_folder, windows_hello_available, windows_hello_verify, biometric_available, biometric_verify])
+        .invoke_handler(tauri::generate_handler![load_data, save_data, export_file, import_file, save_receipt, load_receipt, delete_receipt, set_tray_lang, open_data_folder, windows_hello_available, windows_hello_verify, biometric_available, biometric_verify])
         .run(tauri::generate_context!())
         .expect("error while running DoDoTa");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base64_round_trip() {
+        let raw = b"DoDoTa-receipt-bytes-123!";
+        let enc = base64_encode(raw);
+        let dec = base64_decode(&enc).unwrap();
+        assert_eq!(dec, raw);
+    }
+
+    #[test]
+    fn receipt_name_validation() {
+        assert!(is_safe_receipt_name("tx_123-abc.jpg"));
+        assert!(is_safe_receipt_name("a1.png"));
+        assert!(!is_safe_receipt_name("../secret.jpg"));
+        assert!(!is_safe_receipt_name("bad.exe"));
+        assert!(!is_safe_receipt_name("a/b.jpg"));
+    }
+
+    #[test]
+    fn percent_decode_content_uri() {
+        assert_eq!(percent_decode("primary%3ADownload%2Fbackup.json"), "primary:Download/backup.json");
+    }
 }
