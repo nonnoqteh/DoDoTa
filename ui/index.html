@@ -223,6 +223,10 @@
               <div class="cur-pick"><select id="sCurrency"></select><input id="sCurCustom" class="cur-custom" maxlength="10" data-i18n-ph="cur.customPh" /></div>
             </div>
             <div class="setting">
+              <div><div class="s-title" id="sOpeningLabel">دارایی / موجودی اولیه (اختیاری)</div><div class="muted small" id="sOpeningHint">موجودی شروع کار قبل از ثبت تراکنش‌ها (خالی = ۰)</div></div>
+              <input id="sOpeningBalance" type="number" inputmode="decimal" min="0" step="any" placeholder="0" style="width:160px;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text)" />
+            </div>
+            <div class="setting">
               <div><div class="s-title" data-i18n="set.theme"></div><div class="muted small" data-i18n="set.themeHint"></div></div>
               <div class="seg" id="sTheme"><button data-v="dark" data-i18n="theme.dark"></button><button data-v="light" data-i18n="theme.light"></button></div>
             </div>
@@ -366,6 +370,8 @@
         <div class="seg wide" id="wCal"><button data-v="jalali" data-i18n="cal.jalali"></button><button data-v="gregorian" data-i18n="cal.gregorian"></button></div></div>
       <div class="field"><label data-i18n="set.currency"></label>
         <div class="cur-pick"><select id="wCurrency"></select><input id="wCurCustom" class="cur-custom" maxlength="10" data-i18n-ph="cur.customPh" /></div></div>
+      <div class="field"><label id="wOpeningLabel">دارایی / موجودی اولیه (اختیاری)</label>
+        <input id="wOpeningBalance" type="number" inputmode="decimal" min="0" step="any" placeholder="0" /></div>
       <div class="modal-foot"><button class="btn primary wide" id="wStart" data-i18n="welcome.start"></button></div>
     </div>
   </div>

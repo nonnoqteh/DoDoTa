@@ -43,6 +43,11 @@
     return Math.round((afterDisc + tax) * 100) / 100;
   }
 
+  function calcTotalBalance(transactions = [], openingBalance = 0) {
+    const base = Number.isFinite(Number(openingBalance)) && Number(openingBalance) >= 0 ? Number(openingBalance) : 0;
+    return transactions.reduce((sum, tx) => sum + (tx.type === 'income' ? Number(tx.amount) || 0 : -(Number(tx.amount) || 0)), base);
+  }
+
   function normalizeDigits(str) {
     return String(str ?? '')
       .replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
@@ -155,6 +160,7 @@
       pinSalt: typeof s.pinSalt === 'string' ? s.pinSalt.slice(0, 200) : undefined,
       pinHash: typeof s.pinHash === 'string' ? s.pinHash.slice(0, 200) : undefined,
       biometricEnabled: typeof s.biometricEnabled === 'boolean' ? s.biometricEnabled : undefined,
+      openingBalance: Number.isFinite(Number(s.openingBalance)) && Number(s.openingBalance) >= 0 && Number(s.openingBalance) <= 1e15 ? Number(s.openingBalance) : 0,
     };
     const ids = new Set();
     const categories = [];
@@ -213,7 +219,7 @@
   window.DoDoTaCore = {
     ISO_DATE, SAFE_ID, HEX, SAFE_IMG, SAFE_RECEIPT_FILE,
     isIsoCurrency, cleanLabel, cleanIcon, isValidReceipt,
-    csvCell, calcAccountBalance, calcInvoiceTotal, cleanData, parseBankSms,
+    csvCell, calcAccountBalance, calcInvoiceTotal, calcTotalBalance, cleanData, parseBankSms,
     detectCsvColumns, parseCsvRowAmount,
   };
 })();

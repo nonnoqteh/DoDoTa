@@ -197,3 +197,18 @@ test('Android Share Intent patcher injects SEND filter and MainActivity handler 
   assert.ok(patchedKt.includes('JSONObject.quote'));
   assert.equal(patchMainActivity(patchedKt), patchedKt);
 });
+
+test('DoDoTaCore.calcTotalBalance adds optional openingBalance and cleanData sanitizes it', () => {
+  const txs = [
+    { type: 'income', amount: 500 },
+    { type: 'expense', amount: 200 },
+  ];
+  assert.equal(DoDoTaCore.calcTotalBalance(txs, 0), 300);
+  assert.equal(DoDoTaCore.calcTotalBalance(txs, 1000), 1300);
+
+  const valid = plain(DoDoTaCore.cleanData({ settings: { openingBalance: 2500 }, categories: [], transactions: [] }));
+  assert.equal(valid.settings.openingBalance, 2500);
+
+  const invalid = plain(DoDoTaCore.cleanData({ settings: { openingBalance: -100 }, categories: [], transactions: [] }));
+  assert.equal(invalid.settings.openingBalance, 0);
+});

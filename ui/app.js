@@ -116,6 +116,9 @@
             if (typeof it.price === 'number' && Number.isFinite(it.price)) it.price = round2(it.price);
           }
         }
+        if (typeof state.data.settings.openingBalance === 'number' && Number.isFinite(state.data.settings.openingBalance)) {
+          state.data.settings.openingBalance = round2(state.data.settings.openingBalance);
+        }
         toast(next === 'toman' ? 'همه مبالغ از ریال به تومان تبدیل شدند.' : 'همه مبالغ از تومان به ریال تبدیل شدند.');
       }
       state.data.settings.currency = next;
@@ -330,6 +333,9 @@
     $('#txCategoryHint').textContent = isFa() ? 'یک دسته را انتخاب کنید' : 'Choose a category';
     if ($('#expEncTitle')) $('#expEncTitle').textContent = isFa() ? 'پشتیبان رمزنگاری‌شده' : 'Encrypted Backup';
     if ($('#expEncHint')) $('#expEncHint').textContent = isFa() ? 'فایل JSON قفل‌شده با رمز عبور (AES-GCM)' : 'Password-protected JSON backup (AES-GCM)';
+    if ($('#sOpeningLabel')) $('#sOpeningLabel').textContent = isFa() ? 'دارایی / موجودی اولیه (اختیاری)' : 'Opening Balance (optional)';
+    if ($('#sOpeningHint')) $('#sOpeningHint').textContent = isFa() ? 'موجودی شروع کار قبل از ثبت تراکنش‌ها (خالی = ۰)' : 'Starting balance before transactions (empty = 0)';
+    if ($('#wOpeningLabel')) $('#wOpeningLabel').textContent = isFa() ? 'دارایی / موجودی اولیه (اختیاری)' : 'Opening Balance (optional)';
   }
   function setLang(l) {
     const s = state.data.settings;
@@ -386,7 +392,7 @@
     const today = TD();
     $('#monthLabel').textContent = monthYear(y, m);
     const all = state.data.transactions;
-    const bal = sum(all, 'income') - sum(all, 'expense');
+    const bal = Core.calcTotalBalance(all, state.data.settings.openingBalance);
     $('#sideBalance').innerHTML = `<span class="${bal < 0 ? 'down' : ''}">${money(bal)}</span>`;
     const isCur = y === today.y && m === today.m;
     $('#pageSub').textContent = state.view === 'dashboard' || state.view === 'transactions'
@@ -657,6 +663,7 @@
     $$('#sLang button').forEach(b => b.classList.toggle('on', b.dataset.v === s.lang));
     $$('#sCal button').forEach(b => b.classList.toggle('on', b.dataset.v === s.calendar));
     syncSettingsCurrency();
+    if ($('#sOpeningBalance')) $('#sOpeningBalance').value = s.openingBalance ? String(s.openingBalance) : '';
     $$('#sTheme button').forEach(b => b.classList.toggle('on', b.dataset.v === s.theme));
     const tx = state.data.transactions;
     const dates = tx.map(x => x.date).sort();
@@ -667,6 +674,13 @@
   $$('#sLang button').forEach(b => b.onclick = () => setLang(b.dataset.v));
   $$('#sCal button').forEach(b => b.onclick = () => setCalendar(b.dataset.v));
   const syncSettingsCurrency = bindCurrencyPicker('#sCurrency', '#sCurCustom', () => { persist(); render(); });
+  $('#sOpeningBalance')?.addEventListener('input', e => {
+    const v = Number(e.target.value);
+    state.data.settings.openingBalance = Number.isFinite(v) && v >= 0 && v <= 1e15 ? v : 0;
+    persist();
+    const bal = Core.calcTotalBalance(state.data.transactions, state.data.settings.openingBalance);
+    $('#sideBalance').innerHTML = `<span class="${bal < 0 ? 'down' : ''}">${money(bal)}</span>`;
+  });
   $$('#sTheme button').forEach(b => b.onclick = () => { state.data.settings.theme = b.dataset.v; applyTheme(); persist(); render(); });
   $('#openFolder').onclick = () => api.openDataFolder();
   $('#wipeBtn').onclick = async () => {
@@ -1105,7 +1119,7 @@
           // keep this device's language, calendar and currency choices
           state.data = {
             version: 1,
-            settings: { ...state.data.settings, theme: d.settings.theme },
+            settings: { ...state.data.settings, theme: d.settings.theme, openingBalance: d.settings.openingBalance || 0 },
             categories: d.categories,
             transactions: d.transactions,
             installments: d.installments,
@@ -1150,11 +1164,16 @@
     $$('#wLang button').forEach(b => b.classList.toggle('on', b.dataset.v === s.lang));
     $$('#wCal button').forEach(b => b.classList.toggle('on', b.dataset.v === s.calendar));
     syncWelcomeCurrency();
+    if ($('#wOpeningBalance')) $('#wOpeningBalance').value = s.openingBalance ? String(s.openingBalance) : '';
   }
   const syncWelcomeCurrency = bindCurrencyPicker('#wCurrency', '#wCurCustom', () => { persist(); render(); });
   $$('#wLang button').forEach(b => b.onclick = () => { setLang(b.dataset.v); syncWelcome(); });
   $$('#wCal button').forEach(b => b.onclick = () => { setCalendar(b.dataset.v); syncWelcome(); });
-  $('#wStart').onclick = () => { state.data.settings.onboarded = true; persist(); closeModal('#welcomeModal'); render(); };
+  $('#wStart').onclick = () => {
+    const v = Number($('#wOpeningBalance')?.value);
+    state.data.settings.openingBalance = Number.isFinite(v) && v >= 0 && v <= 1e15 ? v : 0;
+    state.data.settings.onboarded = true; persist(); closeModal('#welcomeModal'); render();
+  };
   function showWelcome() { syncWelcome(); openModal('#welcomeModal'); }
 
   document.addEventListener('click', e => { if (e.target.closest('.js-add')) openTxModal(); });
