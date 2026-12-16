@@ -236,7 +236,7 @@
     view: 'dashboard',
     month: { y: 0, m: 0 },
     year: 0,
-    filter: { q: '', type: 'all', cat: '', all: false },
+    filter: { q: '', type: 'all', cat: '', all: false, tag: '' },
   };
   const TD = () => Cal.today();
   const resetToToday = () => { const d = TD(); state.month = { y: d.y, m: d.m }; state.year = d.y; };
@@ -416,6 +416,11 @@
     if (state.view === 'finance' || state.view === 'settings') window.DoDoTaFinance?.render();
   }
 
+  function renderNoteHTML(note) {
+    if (!note) return `<span style="opacity:.5">${t('noNote')}</span>`;
+    return esc(note).replace(/#([a-zA-Z0-9_\u0600-\u06FF-]+)/g, (_, tag) =>
+      `<button type="button" data-tag="#${tag}" style="background:var(--accent-soft,rgba(99,102,241,.14));color:var(--accent);border:0;border-radius:999px;padding:1px 7px;font-size:11.5px;cursor:pointer;font-family:inherit">#${tag}</button>`);
+  }
   function txRow(tx, showDate = true) {
     const c = catById(tx.categoryId);
     const acc = tx.accountId ? (state.data.accounts || []).find(a => a.id === tx.accountId) : null;
@@ -425,7 +430,7 @@
       <div class="tx-ic" style="background:${c.color}22">${c.icon}</div>
       <div class="tx-main">
         <div class="tx-cat">${esc(catName(c))}${meta ? ` <span class="muted small" style="font-weight:400">· ${meta}</span>` : ''}</div>
-        <div class="tx-note">${esc(tx.note) || `<span style="opacity:.5">${t('noNote')}</span>`}</div>
+        <div class="tx-note">${renderNoteHTML(tx.note)}</div>
       </div>
       ${showDate ? `<div class="tx-date">${shortDate(tx.date)}</div>` : ''}
       <div class="tx-amt ${tx.type}">${tx.type === 'income' ? '+' : '−'}${num(tx.amount)}</div>
@@ -457,6 +462,13 @@
   function bindRows(root) {
     root.querySelectorAll('.tx').forEach(r => {
       r.onclick = e => {
+        const tagEl = e.target.closest('[data-tag]');
+        if (tagEl) {
+          e.stopPropagation();
+          state.filter.tag = tagEl.dataset.tag;
+          go('transactions');
+          return;
+        }
         const id = r.dataset.id;
         const act = e.target.closest('[data-act]')?.dataset.act;
         const tx = state.data.transactions.find(x => x.id === id);
@@ -572,6 +584,13 @@
           notes.push(isFa() ? `⚠️ بودجه <b>${esc(catName(bc))}</b> به <b>${dg(ratio)}٪</b> رسید!` : `⚠️ Budget for <b>${esc(catName(bc))}</b> is at <b>${ratio}%</b>!`);
         }
       }
+      const todayISO = Cal.todayISO(), endISO = J.addDays(todayISO, 30);
+      const cf = Core.calcCashflowForecast(state.data, todayISO, endISO);
+      if (cf.expectedIn > 0 || cf.expectedOut > 0) {
+        notes.push(isFa()
+          ? `🔮 پیش‌بینی ۳۰ روز آینده: دریافتی <b>${money(cf.expectedIn)}</b> · پرداختی <b>${money(cf.expectedOut)}</b> · مانده احتمالی <b>${money(cf.projected)}</b>`
+          : `🔮 30-day forecast: In <b>${money(cf.expectedIn)}</b> · Out <b>${money(cf.expectedOut)}</b> · Projected <b>${money(cf.projected)}</b>`);
+      }
       if (notes.length) { ins.style.display = 'block'; ins.innerHTML = `<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px">${notes.map(n => `<span>${n}</span>`).join('')}</div>`; }
       else ins.style.display = 'none';
     }
@@ -582,6 +601,7 @@
     let arr = f.all ? state.data.transactions : monthTx();
     if (f.type !== 'all') arr = arr.filter(x => x.type === f.type);
     if (f.cat) arr = arr.filter(x => x.categoryId === f.cat);
+    if (f.tag) arr = arr.filter(x => Core.extractHashtags(x.note).includes(f.tag));
     if (f.q) {
       const q = toEn(f.q.trim()).replace(/[,٬]/g, '').toLowerCase();
       arr = arr.filter(x => (x.note || '').toLowerCase().includes(q) || catName(catById(x.categoryId)).toLowerCase().includes(q) || String(x.amount).includes(q));
@@ -594,6 +614,21 @@
     sel.innerHTML = `<option value="">${t('allCats')}</option>` +
       ['expense', 'income'].map(tp => `<optgroup label="${typeName(tp)}">` +
         state.data.categories.filter(c => c.type === tp).map(c => `<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${c.icon} ${esc(catName(c))}</option>`).join('') + '</optgroup>').join('');
+    const tagBar = $('#txTagsBar');
+    if (tagBar) {
+      const tagSet = new Set();
+      state.data.transactions.forEach(x => Core.extractHashtags(x.note).forEach(tg => tagSet.add(tg)));
+      const tags = [...tagSet];
+      if (state.filter.tag && !tagSet.has(state.filter.tag)) state.filter.tag = '';
+      if (tags.length) {
+        tagBar.innerHTML = `<button type="button" class="chip ${!state.filter.tag ? 'on' : ''}" data-ftag="">${isFa() ? 'همه برچسب‌ها' : 'All tags'}</button>` +
+          tags.map(tg => `<button type="button" class="chip ${state.filter.tag === tg ? 'on' : ''}" data-ftag="${esc(tg)}">${esc(tg)}</button>`).join('');
+        tagBar.querySelectorAll('[data-ftag]').forEach(b => b.onclick = () => {
+          state.filter.tag = state.filter.tag === b.dataset.ftag ? '' : b.dataset.ftag;
+          renderTransactions();
+        });
+      } else tagBar.innerHTML = '';
+    }
     const arr = filteredTx();
     const inc = sum(arr, 'income'), exp = sum(arr, 'expense');
     $('#txSummary').innerHTML = `<span>${t('txCount', dg(arr.length))}</span><span>${t('income')} <b class="income">${money(inc)}</b></span><span>${t('expense')} <b class="expense">${money(exp)}</b></span><span>${t('balance')} <b>${money(inc - exp)}</b></span>`;
@@ -680,6 +715,45 @@
       return `<div class="bar-row"><div class="top"><span>${c.icon} ${esc(catName(c))}</span><span>${money(v)} <span class="muted small">(${pct(Math.round((v / SE) * 100))})</span></span></div><div class="track"><div class="fill" style="width:${(v / mx) * 100}%;background:${c.color}"></div></div></div>`;
     }).join('') : `<div class="muted">${t('noExpYear')}</div>`;
     renderRangeReport();
+    renderCompareReport();
+  }
+
+  function renderCompareReport() {
+    const selA = $('#cmpMonthA'), selB = $('#cmpMonthB'), host = $('#compareSummary');
+    if (!selA || !selB || !host) return;
+    $('#compareTitle').textContent = isFa() ? 'مقایسه دو ماه' : 'Compare Two Months';
+    const td = TD();
+    const months = [];
+    let cy = td.y, cm = td.m;
+    for (let i = 0; i < 12; i++) {
+      months.push({ y: cy, m: cm, key: `${cy}-${cm}`, label: monthYear(cy, cm) });
+      cm--; if (cm < 1) { cm = 12; cy--; }
+    }
+    const prevA = selA.value || months[0].key;
+    const prevB = selB.value || months[1].key;
+    const opts = months.map(o => `<option value="${o.key}">${esc(o.label)}</option>`).join('');
+    selA.innerHTML = opts; selB.innerHTML = opts;
+    selA.value = months.some(o => o.key === prevA) ? prevA : months[0].key;
+    selB.value = months.some(o => o.key === prevB) ? prevB : months[1].key;
+    selA.onchange = selB.onchange = renderCompareReport;
+
+    const [yA, mA] = selA.value.split('-').map(Number);
+    const [yB, mB] = selB.value.split('-').map(Number);
+    const txA = monthTx(yA, mA), txB = monthTx(yB, mB);
+    const incA = sum(txA, 'income'), expA = sum(txA, 'expense'), netA = incA - expA;
+    const incB = sum(txB, 'income'), expB = sum(txB, 'expense'), netB = incB - expB;
+    const deltaHtml = (a, b, goodUp) => {
+      const diff = a - b;
+      const p = b ? Math.round((diff / Math.abs(b)) * 100) : null;
+      const good = goodUp ? diff >= 0 : diff <= 0;
+      const arrow = diff > 0 ? '▲' : diff < 0 ? '▼' : '—';
+      const pTxt = p !== null ? ` (${pct(Math.abs(p))})` : '';
+      return `<div class="stat-foot"><span class="${diff === 0 ? 'muted' : (good ? 'up' : 'down')}">${arrow} ${money(Math.abs(diff))}${pTxt}</span></div>`;
+    };
+    host.innerHTML = `
+      <div class="stat income"><div class="stat-head"><span class="dot"></span><span>${t('income')}</span></div><div class="stat-val">${moneyHTML(incA)}</div><div class="muted small">${esc(monthYear(yB, mB))}: ${money(incB)}</div>${deltaHtml(incA, incB, true)}</div>
+      <div class="stat expense"><div class="stat-head"><span class="dot"></span><span>${t('expense')}</span></div><div class="stat-val">${moneyHTML(expA)}</div><div class="muted small">${esc(monthYear(yB, mB))}: ${money(expB)}</div>${deltaHtml(expA, expB, false)}</div>
+      <div class="stat net"><div class="stat-head"><span class="dot"></span><span>${t('balance')}</span></div><div class="stat-val">${moneyHTML(netA)}</div><div class="muted small">${esc(monthYear(yB, mB))}: ${money(netB)}</div>${deltaHtml(netA, netB, true)}</div>`;
   }
 
   function renderRangeReport() {
@@ -1319,17 +1393,60 @@
 
   document.addEventListener('click', e => { if (e.target.closest('.js-add')) openTxModal(); });
 
+  function showHelpModal() {
+    const existing = $('#helpModalOverlay');
+    if (existing) { existing.remove(); return; }
+    const m = document.createElement('div');
+    m.id = 'helpModalOverlay';
+    m.className = 'overlay open';
+    m.style.zIndex = '1100';
+    const items = isFa() ? [
+      ['Ctrl + N', 'ثبت سریع تراکنش جدید'],
+      ['Ctrl + F', 'جستجو در صفحه تراکنش‌ها'],
+      ['Esc', 'بستن پنجره‌های باز'],
+      ['?', 'نمایش همین راهنما و میان‌برها'],
+      ['#هشتگ', 'افزودن برچسب پروژه در شرح تراکنش (مثلاً #سفر) و فیلتر با یک کلیک'],
+      ['چسباندن پیامک بانکی', 'در فرم ثبت تراکنش، متن پیامک واریز/برداشت را جای‌گذاری کنید تا خودکار پر شود'],
+      ['ماشین‌حساب وام', 'در بخش امور مالی ← اقساط، قسط ماهانه و سود کل را محاسبه و ذخیره کنید'],
+    ] : [
+      ['Ctrl + N', 'Quick add a new transaction'],
+      ['Ctrl + F', 'Focus search in Transactions view'],
+      ['Esc', 'Close open modals'],
+      ['?', 'Toggle this help & shortcuts modal'],
+      ['#hashtag', 'Tag projects in transaction notes (e.g. #trip) and filter in 1 click'],
+      ['Bank SMS Paste', 'Paste bank SMS text in the transaction modal to auto-fill fields'],
+      ['Loan Calculator', 'In Finance → Installments, compute monthly payment & total interest'],
+    ];
+    m.innerHTML = `<div class="modal small-modal">
+      <div class="modal-head"><h3>${isFa() ? 'راهنما و میان‌برهای صفحه‌کلید' : 'Help & Keyboard Shortcuts'}</h3><button class="icon-btn" data-x>×</button></div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+        ${items.map(([k, d]) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 10px;border-radius:10px;background:var(--surface-2)"><kbd style="padding:3px 8px;border-radius:6px;border:1px solid var(--border);background:var(--surface);font-size:12px;white-space:nowrap">${esc(k)}</kbd><span style="font-size:13px;text-align:start;flex:1">${esc(d)}</span></div>`).join('')}
+      </div>
+    </div>`;
+    document.body.appendChild(m);
+    const close = () => m.remove();
+    m.querySelector('[data-x]').onclick = close;
+    m.addEventListener('mousedown', e => { if (e.target === m) close(); });
+  }
+  $('#helpBtn')?.addEventListener('click', showHelpModal);
+
   // ---------- keyboard ----------
   document.addEventListener('keydown', e => {
     if ($('#financeLockScreen')?.classList.contains('visible')) return;
     if ((e.ctrlKey || e.metaKey) && (e.key === 'n' || e.key === 'ی' || e.code === 'KeyN')) { e.preventDefault(); openTxModal(); }
     if (e.key === 'Escape') {
       $$('.overlay.open').forEach(o => {
-        if (o.id) closeModal('#' + o.id);
+        if (o.id === 'helpModalOverlay') o.remove();
+        else if (o.id) closeModal('#' + o.id);
         else o.remove();
       });
     }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyF' && state.view === 'transactions') { e.preventDefault(); $('#fSearch').focus(); }
+    const tag = document.activeElement?.tagName;
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '?' || (e.key === '/' && e.shiftKey)) && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+      e.preventDefault();
+      showHelpModal();
+    }
   });
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 120); });
 

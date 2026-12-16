@@ -245,3 +245,64 @@ test('DoDoTaCore.cleanData preserves templates and goals', () => {
   assert.equal(cleaned.templates.length, 1);
   assert.equal(cleaned.goals[0].saved, 12000000);
 });
+
+test('DoDoTaCore.extractHashtags extracts unique Persian and English tags', () => {
+  assert.deepEqual(plain(DoDoTaCore.extractHashtags('خرید بلیت #سفر_شمال و #travel #سفر_شمال')), ['#سفر_شمال', '#travel']);
+  assert.deepEqual(plain(DoDoTaCore.extractHashtags('بدون هشتگ')), []);
+});
+
+test('DoDoTaCore.calcLoanSchedule computes zero-interest and standard annuity loans', () => {
+  const zero = plain(DoDoTaCore.calcLoanSchedule(12000000, 0, 12));
+  assert.equal(zero.monthly, 1000000);
+  assert.equal(zero.totalPayment, 12000000);
+  assert.equal(zero.totalInterest, 0);
+
+  const loan = plain(DoDoTaCore.calcLoanSchedule(100000000, 24, 12));
+  assert.ok(loan.monthly > 9000000 && loan.monthly < 10000000);
+  assert.ok(Math.abs(loan.totalPayment - loan.monthly * 12) < 1);
+  assert.ok(Math.abs(loan.totalInterest - (loan.totalPayment - 100000000)) < 0.01);
+});
+
+test('DoDoTaCore.calcNetWorth combines balance, assets, receivables, and payables', () => {
+  const nw = DoDoTaCore.calcNetWorth({
+    settings: { openingBalance: 1000 },
+    transactions: [{ type: 'income', amount: 500 }],
+    assets: [{ quantity: 2, price: 300 }],
+    checks: [
+      { kind: 'in', amount: 400, status: 'open' },
+      { kind: 'out', amount: 200, status: 'open' },
+      { kind: 'out', amount: 999, status: 'paid' },
+    ],
+    debts: [
+      { kind: 'receivable', amount: 300, status: 'open' },
+      { kind: 'payable', amount: 100, status: 'open' },
+    ],
+    installments: [
+      { total: 1000, count: 10, paid: 4 },
+    ],
+  });
+  // balance 1500 + assets 600 + checks(+400 -200) + debts(+300 -100) - remaining installments(600) = 1900
+  assert.equal(nw, 1900);
+});
+
+test('DoDoTaCore.calcCashflowForecast projects 30-day expected cashflow', () => {
+  const cf = plain(DoDoTaCore.calcCashflowForecast({
+    settings: { openingBalance: 5000 },
+    transactions: [],
+    checks: [
+      { kind: 'in', amount: 2000, due: '2026-12-20', status: 'open' },
+      { kind: 'out', amount: 1000, due: '2026-12-25', status: 'open' },
+      { kind: 'out', amount: 9999, due: '2027-03-01', status: 'open' },
+    ],
+    recurring: [
+      { type: 'expense', amount: 500, nextDate: '2026-12-18', active: true },
+    ],
+    installments: [
+      { total: 1200, count: 4, paid: 1, due: '2026-12-22' },
+    ],
+  }, '2026-12-16', '2027-01-15'));
+  assert.equal(cf.current, 5000);
+  assert.equal(cf.expectedIn, 2000);
+  assert.equal(cf.expectedOut, 1800); // 1000 check + 500 recurring + 300 installment
+  assert.equal(cf.projected, 5200);
+});

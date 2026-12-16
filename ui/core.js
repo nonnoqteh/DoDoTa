@@ -48,6 +48,70 @@
     return transactions.reduce((sum, tx) => sum + (tx.type === 'income' ? Number(tx.amount) || 0 : -(Number(tx.amount) || 0)), base);
   }
 
+  function extractHashtags(note) {
+    const matches = String(note ?? '').match(/#[\p{L}\p{N}_-]+/gu);
+    return matches ? [...new Set(matches.map(t => t.toLowerCase()))] : [];
+  }
+
+  function calcLoanSchedule(principal, annualRate, months) {
+    const P = Number(principal) || 0;
+    const n = Math.max(1, Math.floor(Number(months) || 1));
+    const r = Math.max(0, Number(annualRate) || 0) / 100 / 12;
+    if (P <= 0) return { monthly: 0, totalPayment: 0, totalInterest: 0 };
+    const monthly = r === 0 ? P / n : (P * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+    const totalPayment = Math.round(monthly * n * 100) / 100;
+    const totalInterest = Math.max(0, Math.round((totalPayment - P) * 100) / 100);
+    return { monthly: Math.round(monthly * 100) / 100, totalPayment, totalInterest };
+  }
+
+  function calcNetWorth(data = {}) {
+    const txs = data.transactions || [];
+    const transfers = data.transfers || [];
+    const accountsTotal = (data.accounts || []).length
+      ? (data.accounts || []).reduce((s, a) => s + calcAccountBalance(a, txs, transfers), 0)
+      : calcTotalBalance(txs, data.settings?.openingBalance);
+    const assetsTotal = (data.assets || []).reduce((s, x) => s + (Number(x.quantity) || 0) * (Number(x.price) || 0), 0);
+    const checksIn = (data.checks || []).filter(c => c.status !== 'paid' && c.kind === 'in').reduce((s, c) => s + (Number(c.amount) || 0), 0);
+    const checksOut = (data.checks || []).filter(c => c.status !== 'paid' && c.kind !== 'in').reduce((s, c) => s + (Number(c.amount) || 0), 0);
+    const recDebts = (data.debts || []).filter(d => d.status !== 'settled' && d.kind === 'receivable').reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    const payDebts = (data.debts || []).filter(d => d.status !== 'settled' && d.kind !== 'receivable').reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    const instRemaining = (data.installments || []).reduce((s, i) => {
+      const c = Number(i.count) || 0, p = Number(i.paid) || 0, tot = Number(i.total) || 0;
+      if (c <= 0 || p >= c) return s;
+      return s + Math.max(0, tot - (tot / c) * p);
+    }, 0);
+    return Math.round((accountsTotal + assetsTotal + checksIn + recDebts - checksOut - payDebts - instRemaining) * 100) / 100;
+  }
+
+  function calcCashflowForecast(data = {}, todayISO = '2026-01-01', endISO = '2026-01-31') {
+    const current = calcTotalBalance(data.transactions || [], data.settings?.openingBalance);
+    const inWindow = d => typeof d === 'string' && d >= todayISO && d <= endISO;
+    let expectedIn = 0, expectedOut = 0;
+    for (const c of (data.checks || [])) {
+      if (c.status === 'paid' || !inWindow(c.due)) continue;
+      if (c.kind === 'in') expectedIn += Number(c.amount) || 0;
+      else expectedOut += Number(c.amount) || 0;
+    }
+    for (const d of (data.debts || [])) {
+      if (d.status === 'settled' || !inWindow(d.due)) continue;
+      if (d.kind === 'receivable') expectedIn += Number(d.amount) || 0;
+      else expectedOut += Number(d.amount) || 0;
+    }
+    for (const i of (data.installments || [])) {
+      const c = Number(i.count) || 0, p = Number(i.paid) || 0;
+      if (c <= 0 || p >= c || !inWindow(i.due)) continue;
+      expectedOut += (Number(i.total) || 0) / c;
+    }
+    for (const r of (data.recurring || [])) {
+      if (!inWindow(r.nextDate)) continue;
+      if (r.type === 'income') expectedIn += Number(r.amount) || 0;
+      else expectedOut += Number(r.amount) || 0;
+    }
+    expectedIn = Math.round(expectedIn * 100) / 100;
+    expectedOut = Math.round(expectedOut * 100) / 100;
+    return { current, expectedIn, expectedOut, projected: Math.round((current + expectedIn - expectedOut) * 100) / 100 };
+  }
+
   function normalizeDigits(str) {
     return String(str ?? '')
       .replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
@@ -319,5 +383,6 @@
     isIsoCurrency, cleanLabel, cleanIcon, isValidReceipt,
     csvCell, calcAccountBalance, calcInvoiceTotal, calcTotalBalance, cleanData, parseBankSms,
     detectCsvColumns, parseCsvRowAmount, evalAmountExpr, parseQuickEntry,
+    extractHashtags, calcLoanSchedule, calcNetWorth, calcCashflowForecast,
   };
 })();

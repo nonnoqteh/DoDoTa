@@ -34,6 +34,7 @@
         target: 'مبلغ هدف', saved: 'پس‌انداز فعلی',
       },
       statLabels: ['موجودی کل حساب‌ها', 'اقساط فعال', 'چک و حساب باز', 'ارزش دارایی‌ها'],
+      netWorthLabel: 'دارایی خالص کل', loanCalcBtn: '🧮 ماشین‌حساب وام',
       addBtn: '＋ افزودن', transferBtn: '⇄ انتقال وجه', edit: 'ویرایش', del: 'حذف', cancel: 'انصراف', save: 'ذخیره تغییرات',
       emptyTitle: 'هنوز موردی ثبت نشده است', emptySub: 'برای شروع، اولین مورد را اضافه کنید.',
       noMatch: 'موردی با این فیلتر پیدا نشد.',
@@ -101,6 +102,7 @@
         target: 'Target Amount', saved: 'Saved So Far',
       },
       statLabels: ['Total Accounts Balance', 'Active Installments', 'Open Checks & Debts', 'Assets Value'],
+      netWorthLabel: 'Total Net Worth', loanCalcBtn: '🧮 Loan Calculator',
       addBtn: '+ Add', transferBtn: '⇄ Transfer', edit: 'Edit', del: 'Delete', cancel: 'Cancel', save: 'Save Changes',
       emptyTitle: 'No records yet', emptySub: 'Add your first item to get started.',
       noMatch: 'No items match this filter.',
@@ -731,17 +733,71 @@
     }).filter(x => x.days >= 0 && x.days <= 30).sort((a, b) => a.days - b.days);
   }
 
+  function openLoanCalcModal() {
+    const isFa = ctx.lang === 'fa';
+    const Core = window.DoDoTaCore;
+    const m = document.createElement('div');
+    m.className = 'overlay open';
+    m.style.zIndex = '1100';
+    m.innerHTML = `<div class="modal small-modal">
+      <div class="modal-head"><h3>${isFa ? 'ماشین‌حساب وام و اقساط' : 'Loan & Installment Calculator'}</h3><button class="icon-btn" data-x>×</button></div>
+      <div class="form-grid" style="display:grid;gap:10px;margin-top:8px">
+        <label>${isFa ? 'عنوان وام (اختیاری)' : 'Loan Title (optional)'}<input id="lcTitle" type="text" placeholder="${isFa ? 'مثلاً وام خودرو' : 'e.g. Car Loan'}" /></label>
+        <label>${isFa ? 'مبلغ اصل وام' : 'Principal Amount'}<input id="lcPrincipal" type="number" min="0" value="100000000" /></label>
+        <label>${isFa ? 'نرخ سود سالانه (٪)' : 'Annual Interest Rate (%)'}<input id="lcRate" type="number" min="0" step="0.5" value="23" /></label>
+        <label>${isFa ? 'مدت بازپرداخت (ماه)' : 'Duration (months)'}<input id="lcMonths" type="number" min="1" max="360" value="12" /></label>
+      </div>
+      <div id="lcResult" class="card" style="margin-top:12px;padding:12px;background:var(--surface-2);border-radius:12px"></div>
+      <div class="modal-foot" style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+        <button type="button" class="btn soft" data-x>${esc(T().cancel)}</button>
+        <button type="button" class="btn primary" id="lcSave">${isFa ? 'ذخیره در اقساط' : 'Save as Installment'}</button>
+      </div>
+    </div>`;
+    document.body.appendChild(m);
+    const close = () => m.remove();
+    m.querySelectorAll('[data-x]').forEach(b => b.onclick = close);
+    m.addEventListener('mousedown', e => { if (e.target === m) close(); });
+
+    const calc = () => {
+      const p = Number(m.querySelector('#lcPrincipal').value) || 0;
+      const r = Number(m.querySelector('#lcRate').value) || 0;
+      const n = Math.max(1, Math.round(Number(m.querySelector('#lcMonths').value) || 1));
+      const res = Core.calcLoanSchedule(p, r, n);
+      m.querySelector('#lcResult').innerHTML = isFa
+        ? `<div style="display:grid;gap:6px;font-size:13px"><div>قسط ماهانه: <b>${fmtNum(res.monthly)}</b></div><div>مجموع بازپرداخت: <b>${fmtNum(res.totalPayment)}</b></div><div>کل سود: <b class="down">${fmtNum(res.totalInterest)}</b></div></div>`
+        : `<div style="display:grid;gap:6px;font-size:13px"><div>Monthly Payment: <b>${fmtNum(res.monthly)}</b></div><div>Total Payment: <b>${fmtNum(res.totalPayment)}</b></div><div>Total Interest: <b class="down">${fmtNum(res.totalInterest)}</b></div></div>`;
+      return { res, n };
+    };
+    ['#lcPrincipal', '#lcRate', '#lcMonths'].forEach(sel => m.querySelector(sel).addEventListener('input', calc));
+    calc();
+
+    m.querySelector('#lcSave').onclick = () => {
+      const { res, n } = calc();
+      if (!res.totalPayment) return ctx.toast(T().badNum, { error: true });
+      const title = m.querySelector('#lcTitle').value.trim() || (isFa ? 'وام جدید' : 'New Loan');
+      const d = new Date(); d.setMonth(d.getMonth() + 1);
+      const due = d.toISOString().slice(0, 10);
+      arr('installments').push({ id: uid(), title, total: res.totalPayment, count: n, paid: 0, due });
+      ctx.persist();
+      close();
+      show('installments');
+      ctx.toast(T().saved);
+    };
+  }
+
   function renderOverview() {
     const el = $('#financeOverview'); if (!el) return;
     const t = T();
     const totalAcc = arr('accounts').reduce((s, a) => s + accountBalance(a), 0);
     const assets = arr('assets').reduce((s, x) => s + Number(x.quantity || 0) * Number(x.price || 0), 0);
     const open = arr('checks').filter(x => x.status !== 'paid').length + arr('debts').filter(x => x.status !== 'settled').length;
+    const netWorth = window.DoDoTaCore?.calcNetWorth ? window.DoDoTaCore.calcNetWorth(ctx.data) : (totalAcc + assets);
     const stats = [
       [t.statLabels[0], fmtNum(totalAcc)],
       [t.statLabels[1], fmtNum(arr('installments').filter(x => !isDone('installments', x)).length)],
       [t.statLabels[2], fmtNum(open)],
       [t.statLabels[3], fmtNum(assets)],
+      [t.netWorthLabel, fmtNum(netWorth)],
     ];
     el.innerHTML = stats.map(([a, b]) => `<div class="finance-stat"><span>${esc(a)}</span><strong>${esc(b)}</strong></div>`).join('');
   }
@@ -762,9 +818,10 @@
       </div>` : ''}
     </div>`;
 
-    panel.innerHTML = `<div class="finance-panel-head"><div><h3>${esc(t.tabs[key])}</h3><p class="muted">${esc(hint)}</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${key === 'accounts' ? `<button class="btn soft" id="financeTransfer">${esc(t.transferBtn)}</button>` : ''}<button class="btn primary" id="financeAdd">${esc(t.addBtn)}</button></div></div>${filterHtml}<div id="finRecords">${recordsView(key)}</div>`;
+    panel.innerHTML = `<div class="finance-panel-head"><div><h3>${esc(t.tabs[key])}</h3><p class="muted">${esc(hint)}</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${key === 'accounts' ? `<button class="btn soft" id="financeTransfer">${esc(t.transferBtn)}</button>` : ''}${key === 'installments' ? `<button class="btn soft" id="financeLoanCalc">${esc(t.loanCalcBtn)}</button>` : ''}<button class="btn primary" id="financeAdd">${esc(t.addBtn)}</button></div></div>${filterHtml}<div id="finRecords">${recordsView(key)}</div>`;
     $('#financeAdd').onclick = () => add(key);
     $('#financeTransfer')?.addEventListener('click', openTransferModal);
+    $('#financeLoanCalc')?.addEventListener('click', openLoanCalcModal);
     $('#finSearch').oninput = e => { searchQ = e.target.value; $('#finRecords').innerHTML = recordsView(key); bindRecordButtons(key); };
     $('#finStatusFilter')?.querySelectorAll('button').forEach(b => b.onclick = () => { statusFilter = b.dataset.st; show(key); });
     bindRecordButtons(key);
