@@ -1,6 +1,6 @@
 [package]
 name = "dodota"
-version = "1.4.5"
+version = "1.4.6"
 description = "DoDoTa - Income & Expense"
 edition = "2021"
 
