@@ -95,6 +95,52 @@
     return { type, amount, smsUnit, bank, cardLast4, note: noteParts.join(' ') };
   }
 
+  function detectCsvColumns(rawHead = []) {
+    const head = rawHead.map(h => String(h ?? '').trim().toLowerCase());
+    const col = keys => head.findIndex(h => keys.some(k => h.includes(k)));
+    const debit = col(['بدهکار', 'برداشت', 'debit', 'withdraw']);
+    const credit = col(['بستانکار', 'واریز', 'credit', 'deposit']);
+    const amount = col(['مبلغ', 'amount', 'مقدار']);
+    const isRial = [debit, credit, amount].some(i => i >= 0 && /ریال|\birr\b/i.test(head[i]));
+    return {
+      date: col(['تاریخ', 'date']),
+      type: col(['نوع', 'type']),
+      cat: col(['دسته', 'category']),
+      amount,
+      debit,
+      credit,
+      note: col(['توضیح', 'note', 'شرح', 'بابت', 'description']),
+      isRial,
+    };
+  }
+
+  function parseCsvRowAmount(row, ci, appCurrency = 'toman') {
+    const toNum = v => {
+      const s = normalizeDigits(v || '').replace(/[٫]/g, '.').replace(/[^\d.\-]/g, '');
+      const n = Number(s);
+      return Number.isFinite(n) ? n : 0;
+    };
+    let amt = 0, type = null;
+    if (ci.debit >= 0 || ci.credit >= 0) {
+      const deb = ci.debit >= 0 ? Math.abs(toNum(row[ci.debit])) : 0;
+      const cred = ci.credit >= 0 ? Math.abs(toNum(row[ci.credit])) : 0;
+      if (cred > 0 && deb === 0) { amt = cred; type = 'income'; }
+      else if (deb > 0) { amt = deb; type = 'expense'; }
+    }
+    if (!amt && ci.amount >= 0) {
+      const rawAmt = toNum(row[ci.amount]);
+      if (rawAmt) {
+        const tv = ci.type >= 0 ? String(row[ci.type] || '').trim().toLowerCase() : '';
+        if (ci.type >= 0) type = /درآمد|income|دریافت|واریز|بستانکار/.test(tv) ? 'income' : 'expense';
+        else type = rawAmt > 0 ? 'income' : 'expense';
+        amt = Math.abs(rawAmt);
+      }
+    }
+    if (!amt || amt > 1e15) return null;
+    if (ci.isRial && appCurrency === 'toman') amt = Math.round((amt / 10) * 100) / 100;
+    return { amount: amt, type: type || 'expense' };
+  }
+
   function cleanData(d, defaultCats = {}, makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.categories) || !Array.isArray(d.transactions)) return null;
     const s = d.settings && typeof d.settings === 'object' ? d.settings : {};
@@ -168,5 +214,6 @@
     ISO_DATE, SAFE_ID, HEX, SAFE_IMG, SAFE_RECEIPT_FILE,
     isIsoCurrency, cleanLabel, cleanIcon, isValidReceipt,
     csvCell, calcAccountBalance, calcInvoiceTotal, cleanData, parseBankSms,
+    detectCsvColumns, parseCsvRowAmount,
   };
 })();

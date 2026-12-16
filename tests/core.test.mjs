@@ -169,3 +169,31 @@ test('DoDoTaCore.parseBankSms parses Iranian bank deposit and withdrawal SMS', (
 
   assert.equal(DoDoTaCore.parseBankSms('سلام، حالت چطوره؟', 'toman'), null);
 });
+
+import { patchAndroidManifest, patchMainActivity } from '../scripts/android-share-patch.mjs';
+
+test('DoDoTaCore parses Iranian bank statement CSV with debit/credit columns and Rial conversion', () => {
+  const ci = DoDoTaCore.detectCsvColumns(['تاریخ تراکنش', 'شرح', 'گردش بدهکار (ریال)', 'گردش بستانکار (ریال)']);
+  assert.equal(ci.date, 0);
+  assert.equal(ci.note, 1);
+  assert.equal(ci.debit, 2);
+  assert.equal(ci.credit, 3);
+  assert.equal(ci.isRial, true);
+
+  assert.deepEqual(plain(DoDoTaCore.parseCsvRowAmount(['1405/09/24', 'خرید کارتخوان', '250,000', '0'], ci, 'toman')), { amount: 25000, type: 'expense' });
+  assert.deepEqual(plain(DoDoTaCore.parseCsvRowAmount(['1405/09/24', 'واریز حقوق', '0', '50,000,000'], ci, 'toman')), { amount: 5000000, type: 'income' });
+});
+
+test('Android Share Intent patcher injects SEND filter and MainActivity handler idempotently', () => {
+  const sampleManifest = '<manifest><application><activity android:name=".MainActivity"></activity></application></manifest>';
+  const patchedXml = patchAndroidManifest(sampleManifest);
+  assert.ok(patchedXml.includes('android.intent.action.SEND'));
+  assert.ok(patchedXml.includes('android:launchMode="singleTask"'));
+  assert.equal(patchAndroidManifest(patchedXml), patchedXml);
+
+  const sampleKt = 'package ir.dodota.app\nclass MainActivity : TauriActivity()';
+  const patchedKt = patchMainActivity(sampleKt);
+  assert.ok(patchedKt.includes('__DODOTA_SHARED_TEXT__'));
+  assert.ok(patchedKt.includes('JSONObject.quote'));
+  assert.equal(patchMainActivity(patchedKt), patchedKt);
+});

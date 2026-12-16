@@ -115,6 +115,7 @@ jobs:
           export NDK_HOME=$ANDROID_NDK_LATEST_HOME
           npx tauri android init --ci
           npx tauri icon assets/icon.png
+          node scripts/android-share-patch.mjs
       - name: Build APK
         run: |
           # test builds also include x86_64 so the APK runs in the emulator

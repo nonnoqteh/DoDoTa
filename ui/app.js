@@ -1060,19 +1060,14 @@
   function importCSV(text) {
     const rows = parseCSV(text);
     if (rows.length < 2) throw new Error(t('emptyFile'));
-    const head = rows[0].map(h => h.trim().toLowerCase());
-    const col = keys => head.findIndex(h => keys.some(k => h.includes(k)));
-    const ci = { date: col(['تاریخ', 'date']), type: col(['نوع', 'type']), cat: col(['دسته', 'category']), amount: col(['مبلغ', 'amount', 'مقدار']), note: col(['توضیح', 'note', 'شرح', 'description']) };
-    if (ci.date < 0 || ci.amount < 0) throw new Error(t('noCols'));
+    const ci = Core.detectCsvColumns(rows[0]);
+    if (ci.date < 0 || (ci.amount < 0 && ci.debit < 0 && ci.credit < 0)) throw new Error(t('noCols'));
     let added = 0, skipped = 0, newCats = 0;
     for (const r of rows.slice(1)) {
       const date = J.parse(r[ci.date] || '');
-      let amt = +toEn(r[ci.amount] || '').replace(/[٫]/g, '.').replace(/[^\d.\-]/g, '');
-      if (!date || !Number.isFinite(amt) || !amt || Math.abs(amt) > 1e15) { skipped++; continue; }
-      const tv = ci.type >= 0 ? (r[ci.type] || '').trim().toLowerCase() : '';
-      let type = /درآمد|income|دریافت|واریز/.test(tv) ? 'income' : 'expense';
-      if (ci.type < 0 && amt > 0) type = 'income';
-      amt = Math.abs(amt);
+      const parsed = date ? Core.parseCsvRowAmount(r, ci, state.data.settings.currency) : null;
+      if (!date || !parsed) { skipped++; continue; }
+      const { amount: amt, type } = parsed;
       const cname = (ci.cat >= 0 ? r[ci.cat] : '').trim().slice(0, 40);
       // match custom names, or a built-in category in either language
       let cat = cname
@@ -1220,6 +1215,15 @@
       get view() { return state.view; },
     });
     $('#startupScreen')?.remove();
+    const handleSharedText = txt => {
+      if (!txt || typeof txt !== 'string') return;
+      openTxModal();
+      applyBankSmsText(txt);
+    };
+    window.addEventListener('dodota-share', e => handleSharedText(e.detail));
+    const urlShared = new URLSearchParams(location.search).get('text') || new URLSearchParams(location.search).get('shared');
+    if (window.__DODOTA_SHARED_TEXT__) { handleSharedText(window.__DODOTA_SHARED_TEXT__); delete window.__DODOTA_SHARED_TEXT__; }
+    else if (urlShared) handleSharedText(urlShared);
     if (api.saveReceipt) {
       let migrated = false;
       for (const tx of state.data.transactions) {
