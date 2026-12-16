@@ -54,6 +54,104 @@
       .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
   }
 
+  function evalAmountExpr(raw) {
+    const s = normalizeDigits(raw).replace(/[٫]/g, '.').replace(/[,٬\s]/g, '').replace(/[×]/g, '*').replace(/[÷]/g, '/');
+    if (!s || !/^[\d.+\-*/()]+$/.test(s)) return null;
+    const tokens = s.match(/\d+(?:\.\d+)?|[+\-*/()]/g);
+    if (!tokens || tokens.join('') !== s) return null;
+    let pos = 0;
+    const peek = () => tokens[pos];
+    const next = () => tokens[pos++];
+    function parseExpr() {
+      let left = parseTerm();
+      while (peek() === '+' || peek() === '-') {
+        const op = next(), right = parseTerm();
+        if (left === null || right === null) return null;
+        left = op === '+' ? left + right : left - right;
+      }
+      return left;
+    }
+    function parseTerm() {
+      let left = parseFactor();
+      while (peek() === '*' || peek() === '/') {
+        const op = next(), right = parseFactor();
+        if (left === null || right === null) return null;
+        if (op === '/' && right === 0) return null;
+        left = op === '*' ? left * right : left / right;
+      }
+      return left;
+    }
+    function parseFactor() {
+      if (peek() === '(') {
+        next();
+        const v = parseExpr();
+        if (next() !== ')') return null;
+        return v;
+      }
+      if (peek() === '-') { next(); const v = parseFactor(); return v === null ? null : -v; }
+      if (peek() === '+') { next(); return parseFactor(); }
+      const tok = next();
+      if (!tok || !/^\d+(?:\.\d+)?$/.test(tok)) return null;
+      return Number(tok);
+    }
+    const res = parseExpr();
+    if (pos !== tokens.length || res === null || !Number.isFinite(res) || res < 0 || res > 1e15) return null;
+    return Math.round(res * 100) / 100;
+  }
+
+  function parseQuickEntry(raw, appCurrency = 'toman', todayISO = '2026-01-01', addDays = (iso, n) => iso) {
+    const text = normalizeDigits(raw).trim();
+    if (!text) return null;
+    let date = todayISO;
+    if (/پریروز/.test(text)) date = addDays(todayISO, -2);
+    else if (/دیروز|yesterday/i.test(text)) date = addDays(todayISO, -1);
+
+    const amtMatch = text.match(/([\d,٬.]+)\s*(میلیارد|میلیون|هزار|تومان|تومن|ریال|k|m|b)?/i);
+    if (!amtMatch) return null;
+    let amount = Number(amtMatch[1].replace(/[,٬]/g, '').replace(/[٫]/g, '.'));
+    if (!Number.isFinite(amount) || amount <= 0) return null;
+    const unit = (amtMatch[2] || '').toLowerCase();
+    if (unit === 'هزار' || unit === 'k') amount *= 1e3;
+    else if (unit === 'میلیون' || unit === 'm') amount *= 1e6;
+    else if (unit === 'میلیارد' || unit === 'b') amount *= 1e9;
+    if (/ریال/.test(text) && appCurrency === 'toman') amount = Math.round((amount / 10) * 100) / 100;
+    else if (/تومان|تومن/.test(text) && appCurrency === 'rial') amount = Math.round(amount * 10 * 100) / 100;
+
+    const isIncome = /(حقوق|درآمد|واریز|فروش|پاداش|سود|سهام|فریلنس|salary|income|freelance|bonus|sale)/i.test(text);
+    const type = isIncome ? 'income' : 'expense';
+    const catRules = isIncome ? [
+      [/حقوق|دستمزد|salary/i, 'salary'],
+      [/فریلنس|پروژه|freelance/i, 'freelance'],
+      [/فروش|sale/i, 'sales'],
+      [/سود|سهام|بورس|invest/i, 'invest'],
+      [/هدیه|کادو|gift/i, 'gift'],
+    ] : [
+      [/اسنپ|تپسی|تاکسی|مترو|اتوبوس|اسکوتر|تردد|taxi|uber|metro|bus/i, 'transport'],
+      [/بنزین|خودرو|ماشین|پنچر|تعمیر|fuel|gas|car/i, 'car'],
+      [/قهوه|کافه|رستوران|فست|پیتزا|ساندویچ|شام|ناهار|صبحانه|coffee|cafe|restaurant|food|lunch|dinner/i, 'dining'],
+      [/سوپر|نان|میوه|مرغ|گوشت|شیر|خرید|بقالی|grocery|supermarket|fruit|bread/i, 'groceries'],
+      [/قبض|برق|آب|گاز|اینترنت|شارژ|bill|electric|water|internet/i, 'bills'],
+      [/اجاره|خانه|مسکن|شارژ ساختمان|rent|housing/i, 'housing'],
+      [/دکتر|دارو|پزشک|بیمارستان|آزمایش|health|doctor|pharmacy/i, 'health'],
+      [/لباس|کفش|پوشاک|clothing|shirt|shoes/i, 'clothing'],
+      [/سینما|تفریح|بازی|کتابخانه|سفر|fun|cinema|game|travel/i, 'fun'],
+      [/آموزش|کتاب|دوره|کلاس|دانشگاه|education|book|course/i, 'education'],
+      [/موبایل|تلفن|سیم‌کارت|phone|mobile/i, 'phone'],
+    ];
+    let categoryKey = 'other';
+    for (const [re, key] of catRules) {
+      if (re.test(text)) { categoryKey = key; break; }
+    }
+    const note = raw
+      .replace(/(?:دیروز|پریروز|امروز|yesterday|today)/gi, '')
+      .replace(/[۰-۹٠-٩\d,٬.]+(?:\s*(?:میلیارد|میلیون|هزار|تومان|تومن|ریال|k|m|b))?/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 200);
+
+    return { type, amount, date, categoryKey, note };
+  }
+
   function parseBankSms(raw, appCurrency = 'toman') {
     const text = normalizeDigits(raw).trim();
     if (!text) return null;
@@ -195,7 +293,7 @@
       for (const k of ['title', 'name', 'sku', 'due', 'date', 'nextDate', 'kind', 'role', 'phone', 'freq', 'status', 'unit', 'categoryId', 'accountId', 'fromId', 'toId', 'contactId', 'note', 'number', 'color']) {
         if (typeof x[k] === 'string') row[k] = x[k].slice(0, 200);
       }
-      for (const k of ['total', 'count', 'paid', 'limit', 'amount', 'balance', 'quantity', 'stock', 'minStock', 'price', 'initialPrice', 'discount', 'taxRate', 'createdAt']) {
+      for (const k of ['total', 'count', 'paid', 'limit', 'amount', 'balance', 'quantity', 'stock', 'minStock', 'price', 'initialPrice', 'discount', 'taxRate', 'target', 'saved', 'createdAt']) {
         if (Number.isFinite(Number(x[k])) && Number(x[k]) >= -1e15 && Number(x[k]) <= 1e15) row[k] = Number(x[k]);
       }
       if (typeof x.active === 'boolean') row.active = x.active;
@@ -212,7 +310,7 @@
       checks: safeRows('checks'), debts: safeRows('debts'), assets: safeRows('assets'),
       accounts: safeRows('accounts'), transfers: safeRows('transfers'),
       contacts: safeRows('contacts'), recurring: safeRows('recurring'), invoices: safeRows('invoices'),
-      products: safeRows('products'),
+      products: safeRows('products'), templates: safeRows('templates'), goals: safeRows('goals'),
     };
   }
 
@@ -220,6 +318,6 @@
     ISO_DATE, SAFE_ID, HEX, SAFE_IMG, SAFE_RECEIPT_FILE,
     isIsoCurrency, cleanLabel, cleanIcon, isValidReceipt,
     csvCell, calcAccountBalance, calcInvoiceTotal, calcTotalBalance, cleanData, parseBankSms,
-    detectCsvColumns, parseCsvRowAmount,
+    detectCsvColumns, parseCsvRowAmount, evalAmountExpr, parseQuickEntry,
   };
 })();

@@ -102,8 +102,8 @@
       if (previous !== next && ['toman', 'rial'].includes(previous) && ['toman', 'rial'].includes(next)) {
         const factor = previous === 'rial' ? 0.1 : 10;
         const round2 = v => Math.round(v * factor * 100) / 100;
-        const monetaryKeys = new Set(['amount', 'total', 'limit', 'price', 'initialPrice', 'balance']);
-        for (const key of ['transactions', 'installments', 'budgets', 'checks', 'debts', 'assets', 'accounts', 'transfers', 'recurring', 'products']) {
+        const monetaryKeys = new Set(['amount', 'total', 'limit', 'price', 'initialPrice', 'balance', 'target', 'saved']);
+        for (const key of ['transactions', 'installments', 'budgets', 'checks', 'debts', 'assets', 'accounts', 'transfers', 'recurring', 'products', 'templates', 'goals']) {
           for (const row of (state.data[key] || [])) {
             for (const field of monetaryKeys) {
               if (typeof row[field] === 'number' && Number.isFinite(row[field])) row[field] = round2(row[field]);
@@ -348,6 +348,16 @@
     applyLang(); resetToToday(); persist(); render();
   }
   $('#langToggle').onclick = () => setLang(isFa() ? 'en' : 'fa');
+  const syncPrivacy = () => {
+    const on = localStorage.getItem('dodota-privacy') === '1';
+    document.body.classList.toggle('privacy-mode', on);
+    if ($('#privacyToggle')) $('#privacyToggle').textContent = on ? '🙈' : '👁️';
+  };
+  $('#privacyToggle')?.addEventListener('click', () => {
+    localStorage.setItem('dodota-privacy', localStorage.getItem('dodota-privacy') === '1' ? '0' : '1');
+    syncPrivacy();
+  });
+  syncPrivacy();
 
   // ---------- navigation ----------
   const TITLES = { finance: 'امور مالی', dashboard: 'nav.dashboard', transactions: 'nav.transactions', categories: 'nav.categories', reports: 'nav.reports', settings: 'nav.settings' };
@@ -519,6 +529,52 @@
     const recent = sortTx(tx).slice(0, 7);
     $('#recentList').innerHTML = recent.length ? recent.map(x => txRow(x)).join('') : emptyHTML(t('noTxMonth'));
     bindRows($('#recentList'));
+
+    // Quick templates bar
+    const qt = $('#quickTemplates');
+    const tpls = state.data.templates || [];
+    if (qt) {
+      qt.innerHTML = tpls.map(tp => {
+        const c = catById(tp.categoryId);
+        return `<button class="chip" data-tpl="${esc(tp.id)}" style="--c:${c.color}">${c.icon} ${esc(tp.title)} <span class="muted small">(${num(tp.amount)})</span></button>`;
+      }).join('');
+      qt.querySelectorAll('[data-tpl]').forEach(b => b.onclick = () => {
+        const tp = tpls.find(x => x.id === b.dataset.tpl);
+        if (!tp) return;
+        const row = { id: uid(), createdAt: Date.now(), type: tp.type, amount: Number(tp.amount), categoryId: tp.categoryId, date: Cal.todayISO(), note: tp.title };
+        if (tp.accountId) row.accountId = tp.accountId;
+        state.data.transactions.push(row);
+        persist(); render();
+        toast(t('added', typeName(tp.type), money(tp.amount)), { action: { label: t('undo'), fn: () => { state.data.transactions = state.data.transactions.filter(x => x.id !== row.id); persist(); render(); } } });
+      });
+    }
+
+    // Monthly insights & 80% budget alerts
+    const ins = $('#dashInsights');
+    if (ins) {
+      const notes = [];
+      if (items.length && exp > 0) {
+        const topItem = items[0];
+        const share = Math.round((topItem.value / exp) * 100);
+        notes.push(isFa() ? `📊 بیشترین خرج این ماه: <b>${esc(catName(topItem.c))}</b> (${dg(share)}٪)` : `📊 Top expense this month: <b>${esc(catName(topItem.c))}</b> (${share}%)`);
+      }
+      if (pexp > 0 && exp > 0) {
+        const diff = Math.round(((exp - pexp) / pexp) * 100);
+        if (diff !== 0) notes.push(isFa() ? (diff < 0 ? `📉 هزینه‌ها <b>${dg(Math.abs(diff))}٪ کمتر</b> از ماه قبل است.` : `📈 هزینه‌ها <b>${dg(diff)}٪ بیشتر</b> از ماه قبل است.`) : (diff < 0 ? `📉 Spending is <b>${Math.abs(diff)}% lower</b> than last month.` : `📈 Spending is <b>${diff}% higher</b> than last month.`));
+      }
+      for (const b of (state.data.budgets || [])) {
+        const lim = Number(b.limit) || 0;
+        if (!lim) continue;
+        const spent = byCat[b.categoryId] || 0;
+        const ratio = Math.round((spent / lim) * 100);
+        if (ratio >= 80) {
+          const bc = catById(b.categoryId);
+          notes.push(isFa() ? `⚠️ بودجه <b>${esc(catName(bc))}</b> به <b>${dg(ratio)}٪</b> رسید!` : `⚠️ Budget for <b>${esc(catName(bc))}</b> is at <b>${ratio}%</b>!`);
+        }
+      }
+      if (notes.length) { ins.style.display = 'block'; ins.innerHTML = `<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px">${notes.map(n => `<span>${n}</span>`).join('')}</div>`; }
+      else ins.style.display = 'none';
+    }
   }
 
   function filteredTx() {
@@ -687,7 +743,7 @@
     const ok = await confirmBox(t('set.wipe'), 'همه تراکنش‌ها، اقساط، بودجه‌ها، چک‌ها، طلب‌ها، بدهی‌ها و دارایی‌ها حذف می‌شوند؛ دسته‌بندی‌ها و تنظیمات باقی می‌مانند.', [
       { label: t('cancel'), value: false }, { label: t('wipeYes'), value: true, cls: 'danger' }]);
     if (!ok) return;
-    for (const key of ['transactions','installments','budgets','checks','debts','assets','accounts','transfers','contacts','recurring','invoices','products']) state.data[key] = []; persist(); render(); toast('همه اطلاعات مالی پاک شدند.');
+    for (const key of ['transactions','installments','budgets','checks','debts','assets','accounts','transfers','contacts','recurring','invoices','products','templates','goals']) state.data[key] = []; persist(); render(); toast('همه اطلاعات مالی پاک شدند.');
   };
 
   // ---------- transaction modal ----------
@@ -782,13 +838,44 @@
     const [i = '', ...rest] = raw.split('.');
     return { int: i.replace(/^0+(?=\d)/, ''), frac: decs() ? rest.join('').slice(0, decs()) : '', dot: decs() > 0 && rest.length > 0 };
   }
-  function parseAmount() { const p = splitAmount(amountInput.value); return +(`${p.int || 0}.${p.frac || 0}`) || 0; }
-  const amountWords = n => (decs() ? '' : (() => { const w = words(n); return w ? `${w} ${unit()}`.trim() : ''; })());
-  amountInput.addEventListener('input', () => {
+  const hasMathOp = v => /[+\-*/×÷()]/.test(toEn(v));
+  function parseAmount() {
+    if (hasMathOp(amountInput.value)) {
+      const val = Core.evalAmountExpr(amountInput.value);
+      return val && val > 0 ? val : 0;
+    }
     const p = splitAmount(amountInput.value);
-    const sep = isFa() ? '٫' : '.';
-    amountInput.value = p.int || p.dot ? fmtNum(+p.int || 0, 0) + (p.dot ? sep + dg(p.frac) : '') : '';
-    $('#txWords').textContent = amountWords(parseAmount());
+    return +(`${p.int || 0}.${p.frac || 0}`) || 0;
+  }
+  const amountWords = n => (decs() ? '' : (() => { const w = words(n); return w ? `${w} ${unit()}`.trim() : ''; })());
+  const updateSplitPreview = () => {
+    const box = $('#txSplitBox'), prev = $('#txSplitPreview');
+    if (!box || !prev || box.style.display === 'none') return;
+    const amt = parseAmount(), cnt = Math.max(2, Math.floor(Number($('#txSplitCount')?.value) || 2));
+    const share = amt ? Math.round((amt / cnt) * 100) / 100 : 0;
+    prev.textContent = amt ? (isFa() ? `سهم هر نفر: ${money(share)} (${dg(cnt - 1)} سهم به‌عنوان طلب ثبت می‌شود)` : `Each share: ${money(share)} (${cnt - 1} receivables will be added)`) : '';
+  };
+  amountInput.addEventListener('input', () => {
+    if (hasMathOp(amountInput.value)) {
+      const val = Core.evalAmountExpr(amountInput.value);
+      $('#txWords').textContent = val ? `= ${money(val)}` : (isFa() ? 'عبارت ریاضی در حال تایپ…' : 'Calculating…');
+    } else {
+      const p = splitAmount(amountInput.value);
+      const sep = isFa() ? '٫' : '.';
+      amountInput.value = p.int || p.dot ? fmtNum(+p.int || 0, 0) + (p.dot ? sep + dg(p.frac) : '') : '';
+      $('#txWords').textContent = amountWords(parseAmount());
+    }
+    updateSplitPreview();
+  });
+  amountInput.addEventListener('blur', () => {
+    if (hasMathOp(amountInput.value)) {
+      const val = Core.evalAmountExpr(amountInput.value);
+      if (val && val > 0) {
+        amountInput.value = num(val);
+        $('#txWords').textContent = amountWords(val);
+        updateSplitPreview();
+      }
+    }
   });
 
   function compressReceipt(file) {
@@ -828,6 +915,37 @@
     catch { toast(isFa() ? 'تصویر معتبر نیست.' : 'Invalid image.', { error: true }); }
   });
   $('#txReceiptClear')?.addEventListener('click', () => { tm.receipt = ''; if ($('#txReceipt')) $('#txReceipt').value = ''; syncReceiptUI(); });
+
+  function applyQuickEntryText(raw) {
+    const res = Core.parseQuickEntry(raw, state.data.settings.currency, Cal.todayISO(), J.addDays);
+    if (!res) return toast(isFa() ? 'متن قابل تشخیص نبود؛ مثلاً: اسنپ ۸۵ هزار دیروز' : 'Could not parse; e.g. coffee 4.50 yesterday', { error: true });
+    setTxType(res.type);
+    const cat = state.data.categories.find(c => c.type === res.type && c.key === res.categoryKey);
+    if (cat) { tm.cat = cat.id; renderChips(); }
+    setDate(res.date);
+    amountInput.value = num(res.amount);
+    $('#txWords').textContent = amountWords(res.amount);
+    if (res.note) $('#txNote').value = res.note;
+    updateSplitPreview();
+    toast(isFa() ? 'فرم به‌طور خودکار پر شد.' : 'Form auto-filled.');
+  }
+  $('#txQuickApply')?.addEventListener('click', () => applyQuickEntryText($('#txQuickText').value));
+  $('#txQuickText')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); applyQuickEntryText($('#txQuickText').value); } });
+  $('#txSplitToggle')?.addEventListener('click', () => {
+    const box = $('#txSplitBox');
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    updateSplitPreview();
+  });
+  $('#txSplitCount')?.addEventListener('input', updateSplitPreview);
+  $('#txSaveTemplate')?.addEventListener('click', () => {
+    const amount = parseAmount();
+    if (!amount || !tm.cat) return toast(isFa() ? 'ابتدا مبلغ و دسته را مشخص کنید.' : 'Enter amount and category first.', { error: true });
+    const title = ($('#txNote').value.trim() || catName(catById(tm.cat))).slice(0, 40);
+    const tpls = state.data.templates || (state.data.templates = []);
+    tpls.push({ id: uid(), title, type: tm.type, amount, categoryId: tm.cat, accountId: $('#txAccount')?.value || undefined });
+    persist(); render();
+    toast(isFa() ? `الگوی «${title}» ذخیره شد.` : `Template "${title}" saved.`);
+  });
 
   function applyBankSmsText(raw) {
     const res = Core.parseBankSms(raw, state.data.settings.currency);
@@ -884,6 +1002,15 @@
     if ($('#txSmsApply')) $('#txSmsApply').textContent = isFa() ? '✨ پرکردن خودکار' : '✨ Auto-fill';
     if ($('#txSmsText')) { $('#txSmsText').value = ''; $('#txSmsText').placeholder = isFa() ? 'متن پیامک واریز یا برداشت را اینجا Paste کنید…' : 'Paste bank deposit/withdrawal SMS here…'; }
     if ($('#txSmsBox')) $('#txSmsBox').style.display = 'none';
+    if ($('#txQuickText')) { $('#txQuickText').value = ''; $('#txQuickText').placeholder = isFa() ? '⚡ ثبت سریع: مثلاً «اسنپ ۸۵ هزار دیروز» یا «حقوق ۳۰ میلیون»' : '⚡ Quick add: e.g. "coffee 5 yesterday"'; }
+    if ($('#txSplitToggle')) $('#txSplitToggle').textContent = isFa() ? '👥 تقسیم دُنگ' : '👥 Split Bill';
+    if ($('#txSaveTemplate')) $('#txSaveTemplate').textContent = isFa() ? '⭐ ذخیره الگو' : '⭐ Save Template';
+    if ($('#txSplitBox')) $('#txSplitBox').style.display = 'none';
+    if ($('#txSplitCountLabel')) $('#txSplitCountLabel').textContent = isFa() ? 'تعداد نفرات' : 'People';
+    if ($('#txSplitNamesLabel')) $('#txSplitNamesLabel').textContent = isFa() ? 'نام دوستان (اختیاری، با کاما)' : 'Names (optional, comma-separated)';
+    if ($('#txSplitCount')) $('#txSplitCount').value = '2';
+    if ($('#txSplitNames')) $('#txSplitNames').value = '';
+    if ($('#txSplitPreview')) $('#txSplitPreview').textContent = '';
     const accs = state.data.accounts || [], cons = state.data.contacts || [];
     $('#txAccount').innerHTML = `<option value="">${isFa() ? '— عمومی —' : '— General —'}</option>` + accs.map(a => `<option value="${esc(a.id)}" ${tx?.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
     $('#txContact').innerHTML = `<option value="">${isFa() ? '— بدون شخص —' : '— None —'}</option>` + cons.map(c => `<option value="${esc(c.id)}" ${tx?.contactId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
@@ -918,7 +1045,19 @@
       if (!rec.accountId) delete tm.editing.accountId;
       if (!rec.contactId) delete tm.editing.contactId;
       if (!rec.receipt) delete tm.editing.receipt;
-    } else state.data.transactions.push({ id: txId, createdAt: Date.now(), ...rec });
+    } else {
+      state.data.transactions.push({ id: txId, createdAt: Date.now(), ...rec });
+      if ($('#txSplitBox')?.style.display !== 'none' && tm.type === 'expense') {
+        const cnt = Math.max(2, Math.floor(Number($('#txSplitCount')?.value) || 2));
+        const share = Math.round((amount / cnt) * 100) / 100;
+        const names = ($('#txSplitNames')?.value || '').split(/[،,]/).map(s => s.trim()).filter(Boolean);
+        const debts = state.data.debts || (state.data.debts = []);
+        for (let i = 0; i < cnt - 1; i++) {
+          const friend = names[i] || (isFa() ? `نفر ${dg(i + 1)}` : `Friend ${i + 1}`);
+          debts.push({ id: uid(), title: `${friend} (${rec.note || catName(catById(tm.cat))})`, amount: share, due: rec.date, kind: 'receivable', status: 'open' });
+        }
+      }
+    }
     tm.lastType = tm.type;
     persist(); closeModal('#txModal');
     // jump to the month of the saved transaction so the user sees it
@@ -1133,13 +1272,15 @@
             recurring: d.recurring,
             invoices: d.invoices,
             products: d.products,
+            templates: d.templates,
+            goals: d.goals,
           };
         } else {
           const cats = new Set(state.data.categories.map(c => c.id));
           d.categories.forEach(c => { if (!cats.has(c.id)) state.data.categories.push(c); });
           const ids = new Set(state.data.transactions.map(x => x.id));
           let n = 0; d.transactions.forEach(x => { if (!ids.has(x.id)) { state.data.transactions.push(x); n++; } });
-          for (const key of ['installments', 'budgets', 'checks', 'debts', 'assets', 'accounts', 'transfers', 'contacts', 'recurring', 'invoices', 'products']) {
+          for (const key of ['installments', 'budgets', 'checks', 'debts', 'assets', 'accounts', 'transfers', 'contacts', 'recurring', 'invoices', 'products', 'templates', 'goals']) {
             const target = state.data[key] || (state.data[key] = []);
             const seen = new Set(target.map(x => x.id));
             (d[key] || []).forEach(x => { if (!seen.has(x.id)) target.push(x); });

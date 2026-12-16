@@ -10,12 +10,13 @@
       sub: 'حساب‌ها، طرف‌حساب‌ها، فاکتورها، تکرارشونده‌ها، اقساط، بودجه، چک و دارایی', local: 'ذخیره‌سازی محلی',
       tabs: {
         accounts: 'حساب‌ها', contacts: 'طرف‌حساب‌ها', products: 'کالا و انبار', invoices: 'فاکتورها', recurring: 'تکرارشونده‌ها',
-        installments: 'اقساط', budgets: 'بودجه‌بندی', checks: 'چک‌ها', debts: 'طلب و بدهی', assets: 'دارایی‌ها',
+        goals: 'اهداف پس‌انداز', installments: 'اقساط', budgets: 'بودجه‌بندی', checks: 'چک‌ها', debts: 'طلب و بدهی', assets: 'دارایی‌ها',
       },
       hints: {
         accounts: 'موجودی هر حساب بر اساس تراکنش‌ها و انتقال‌های ثبت‌شده به‌طور خودکار محاسبه می‌شود.',
         contacts: 'مشتریان و تأمین‌کنندگان را ثبت کنید و گردش حساب (کاردکس) هرکدام را ببینید.',
         products: 'کالاها و خدمات را با قیمت و موجودی انبار ثبت کنید؛ با وصول فاکتور موجودی خودکار کم می‌شود.',
+        goals: 'اهداف پس‌انداز خود را تعریف کنید و با هر واریز پیشرفت به سمت هدف را ببینید.',
         invoices: 'فاکتور فروش یا خدمات با تخفیف و مالیات صادر کنید، چاپ بگیرید و با یک کلیک وصول را ثبت کنید.',
         recurring: 'درآمدها و هزینه‌های دوره‌ای مثل اجاره و حقوق را با یک کلیک در تاریخ سررسید ثبت کنید.',
         assets: 'قیمت خرید و قیمت روز را ثبت کنید تا سود و زیان محاسبه شود.',
@@ -30,6 +31,7 @@
         type: 'نوع تراکنش', accountId: 'حساب', freq: 'دوره تکرار', nextDate: 'تاریخ بعدی',
         fromId: 'از حساب', toId: 'به حساب', date: 'تاریخ',
         sku: 'کد کالا (اختیاری)', stock: 'موجودی فعلی', minStock: 'حداقل هشدار موجودی',
+        target: 'مبلغ هدف', saved: 'پس‌انداز فعلی',
       },
       statLabels: ['موجودی کل حساب‌ها', 'اقساط فعال', 'چک و حساب باز', 'ارزش دارایی‌ها'],
       addBtn: '＋ افزودن', transferBtn: '⇄ انتقال وجه', edit: 'ویرایش', del: 'حذف', cancel: 'انصراف', save: 'ذخیره تغییرات',
@@ -42,7 +44,7 @@
       sameAcc: 'حساب مبدأ و مقصد نمی‌توانند یکسان باشند.', needAccs: 'ابتدا حداقل دو حساب بسازید.',
       saved: 'ذخیره شد.', deleted: 'حذف شد.', delTitle: 'حذف مورد', delText: 'این مورد حذف شود؟',
       payInst: 'ثبت پرداخت قسط', markPaid: 'پاس / وصول شد', settleDebt: 'تسویه شد',
-      runRec: 'ثبت این دوره', payInv: 'وصول و ثبت درآمد', printInv: 'چاپ فاکتور', ledgerBtn: 'کاردکس',
+      runRec: 'ثبت این دوره', payInv: 'وصول و ثبت درآمد', printInv: 'چاپ فاکتور', ledgerBtn: 'کاردکس', goalDep: '＋ واریز به هدف', goalRem: 'مانده تا هدف',
       txRecorded: 'در تراکنش‌ها ثبت شد.',
       kindIn: 'دریافتی', kindOut: 'پرداختی', kindRec: 'طلب', kindPay: 'بدهی',
       accCash: 'نقد / صندوق', accBank: 'کارت / حساب بانکی', accOther: 'سایر',
@@ -75,12 +77,13 @@
       sub: 'Accounts, contacts, invoices, recurring, installments, budgets, checks & assets', local: 'Local Storage',
       tabs: {
         accounts: 'Accounts', contacts: 'Contacts', products: 'Inventory', invoices: 'Invoices', recurring: 'Recurring',
-        installments: 'Installments', budgets: 'Budgets', checks: 'Checks', debts: 'Debts', assets: 'Assets',
+        goals: 'Goals', installments: 'Installments', budgets: 'Budgets', checks: 'Checks', debts: 'Debts', assets: 'Assets',
       },
       hints: {
         accounts: 'Account balances update automatically from transactions and transfers.',
         contacts: 'Manage customers & suppliers and view each contact’s ledger.',
         products: 'Track products/services and stock levels; paid invoices deduct stock automatically.',
+        goals: 'Set savings targets and track your progress with every deposit.',
         invoices: 'Create invoices with discounts & tax, print/PDF them, and record payment in one click.',
         recurring: 'Track periodic income/expenses like rent and salary and post them on schedule.',
         assets: 'Enter buy price and current price to track profit & loss.',
@@ -95,6 +98,7 @@
         type: 'Transaction Type', accountId: 'Account', freq: 'Frequency', nextDate: 'Next Date',
         fromId: 'From Account', toId: 'To Account', date: 'Date',
         sku: 'SKU (optional)', stock: 'Current Stock', minStock: 'Low-stock Alert',
+        target: 'Target Amount', saved: 'Saved So Far',
       },
       statLabels: ['Total Accounts Balance', 'Active Installments', 'Open Checks & Debts', 'Assets Value'],
       addBtn: '+ Add', transferBtn: '⇄ Transfer', edit: 'Edit', del: 'Delete', cancel: 'Cancel', save: 'Save Changes',
@@ -107,7 +111,7 @@
       sameAcc: 'Source and destination accounts cannot be the same.', needAccs: 'Create at least two accounts first.',
       saved: 'Saved.', deleted: 'Deleted.', delTitle: 'Delete Item', delText: 'Delete this item?',
       payInst: 'Pay Installment', markPaid: 'Mark Paid', settleDebt: 'Settle',
-      runRec: 'Post Due', payInv: 'Mark Paid & Record', printInv: 'Print', ledgerBtn: 'Ledger',
+      runRec: 'Post Due', payInv: 'Mark Paid & Record', printInv: 'Print', ledgerBtn: 'Ledger', goalDep: '+ Deposit', goalRem: 'Remaining',
       txRecorded: 'Recorded in transactions.',
       kindIn: 'Receivable', kindOut: 'Payable', kindRec: 'Receivable', kindPay: 'Payable',
       accCash: 'Cash', accBank: 'Bank / Card', accOther: 'Other',
@@ -139,12 +143,13 @@
 
   const lang = () => (ctx?.lang === 'en' ? 'en' : 'fa');
   const T = () => STR[lang()];
-  const numericFields = ['total', 'count', 'paid', 'limit', 'amount', 'balance', 'quantity', 'stock', 'minStock', 'price', 'initialPrice'];
+  const numericFields = ['total', 'count', 'paid', 'limit', 'amount', 'balance', 'quantity', 'stock', 'minStock', 'price', 'initialPrice', 'target', 'saved'];
   const dateFields = ['due', 'nextDate', 'date'];
   const fieldOrder = {
     accounts: ['name', 'kind', 'balance'],
     contacts: ['name', 'phone', 'role', 'note'],
     products: ['name', 'sku', 'price', 'stock', 'minStock', 'unit'],
+    goals: ['title', 'target', 'saved', 'due'],
     recurring: ['title', 'type', 'amount', 'categoryId', 'accountId', 'freq', 'nextDate'],
     installments: ['title', 'total', 'count', 'paid', 'due'],
     budgets: ['categoryId', 'limit'],
@@ -576,6 +581,22 @@
         const p = prods.find(x => x.name === it.name);
         if (p && Number.isFinite(Number(p.stock))) p.stock = Math.max(0, Number(p.stock) - (Number(it.qty) || 0));
       }
+    } else if (key === 'goals') {
+      const modal = document.createElement('div');
+      modal.className = 'overlay open'; modal.style.zIndex = '1000';
+      modal.innerHTML = `<div class="modal small-modal finance-editor"><div class="modal-head"><h3>${esc(t.goalDep)}: ${esc(item.title)}</h3><button class="icon-btn" data-x>×</button></div><form><div class="field"><label>${esc(t.fields.amount)}</label><input name="amt" type="number" min="0.01" step="any" required /></div><div class="modal-foot"><button type="button" class="btn soft" data-x>${esc(t.cancel)}</button><button type="submit" class="btn primary">${esc(t.save)}</button></div></form></div>`;
+      document.body.appendChild(modal);
+      const close = () => modal.remove();
+      modal.querySelectorAll('[data-x]').forEach(b => b.onclick = close);
+      modal.querySelector('form').onsubmit = e => {
+        e.preventDefault();
+        const amt = Number(modal.querySelector('[name="amt"]').value);
+        if (!Number.isFinite(amt) || amt <= 0) return;
+        item.saved = (Number(item.saved) || 0) + amt;
+        save(); close(); show('goals'); notify(t.saved);
+      };
+      modal.querySelector('input').focus();
+      return;
     }
     save(); show(key); notify(t.txRecorded);
   }
@@ -670,13 +691,20 @@
         extra = `<div class="budget-progress"><div><span>${esc(t.spentMonth)}</span><b>${fmtNum(spent)} / ${fmtNum(limit)}</b></div><div class="progress-track"><i style="width:${p}%"></i></div><small>${fmtNum(limit - spent)} ${esc(t.remaining)}</small></div>`;
       }
 
+      if (key === 'goals') {
+        const target = Number(x.target) || 0, cur = Number(x.saved) || 0;
+        const p = target ? Math.min(100, (cur / target) * 100) : 0;
+        extra = `<div class="budget-progress"><div><span>${esc(t.fields.saved)}</span><b>${fmtNum(cur)} / ${fmtNum(target)} (${fmtNum(Math.round(p))}%)</b></div><div class="progress-track"><i style="width:${p}%"></i></div><small>${fmtNum(Math.max(0, target - cur))} ${esc(t.goalRem)}</small></div>`;
+      }
+
       let actionBtn = '';
       if (key === 'installments' && !isDone(key, x)) actionBtn = `<button class="btn primary" data-act="${esc(x.id)}">${esc(t.payInst)}</button>`;
       if (key === 'checks' && !isDone(key, x)) actionBtn = `<button class="btn primary" data-act="${esc(x.id)}">${esc(t.markPaid)}</button>`;
       if (key === 'debts' && !isDone(key, x)) actionBtn = `<button class="btn primary" data-act="${esc(x.id)}">${esc(t.settleDebt)}</button>`;
       if (key === 'recurring') actionBtn = `<button class="btn primary" data-act="${esc(x.id)}">${esc(t.runRec)}</button>`;
+      if (key === 'goals') actionBtn = `<button class="btn primary" data-act="${esc(x.id)}">${esc(t.goalDep)}</button>`;
 
-      const icon = key === 'assets' ? '◇' : key === 'budgets' ? '◫' : key === 'checks' ? '▤' : key === 'debts' ? '⇄' : key === 'recurring' ? '↻' : '◷';
+      const icon = key === 'assets' ? '◇' : key === 'budgets' ? '◫' : key === 'checks' ? '▤' : key === 'debts' ? '⇄' : key === 'recurring' ? '↻' : key === 'goals' ? '🎯' : '◷';
       return `<article class="finance-record"><div class="finance-record-head"><div><h4>${esc(title || t.untitled)}</h4><small>${esc(t.tabs[key])}</small></div><span class="finance-record-icon">${icon}</span></div><div class="finance-record-details">${details}</div>${extra}<div class="finance-record-actions">${actionBtn}<button class="btn soft" data-edit="${esc(x.id)}">${esc(t.edit)}</button><button class="btn danger" data-del="${esc(x.id)}">${esc(t.del)}</button></div></article>`;
     }).join('');
 

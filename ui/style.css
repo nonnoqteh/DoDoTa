@@ -675,3 +675,19 @@ select {
   body, .app, .main { display: block !important; background: #fff !important; color: #000 !important; padding: 0 !important; margin: 0 !important; }
   .card, .stat { background: #fff !important; border: 1px solid #ddd !important; box-shadow: none !important; break-inside: avoid; }
 }
+
+body.privacy-mode #sideBalance,
+body.privacy-mode .stat-val,
+body.privacy-mode .tx-amt,
+body.privacy-mode #donutTotal,
+body.privacy-mode .donut-legend span:nth-child(3),
+body.privacy-mode #yearTable td.n,
+body.privacy-mode .finance-stat strong,
+body.privacy-mode .finance-record-details b,
+body.privacy-mode .budget-progress b,
+body.privacy-mode .budget-progress small,
+body.privacy-mode .asset-result strong {
+  filter: blur(7px);
+  user-select: none;
+  transition: filter 0.15s ease;
+}

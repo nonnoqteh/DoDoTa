@@ -212,3 +212,36 @@ test('DoDoTaCore.calcTotalBalance adds optional openingBalance and cleanData san
   const invalid = plain(DoDoTaCore.cleanData({ settings: { openingBalance: -100 }, categories: [], transactions: [] }));
   assert.equal(invalid.settings.openingBalance, 0);
 });
+
+test('DoDoTaCore.evalAmountExpr evaluates safe math expressions and rejects invalid/div0', () => {
+  assert.equal(DoDoTaCore.evalAmountExpr('45000 + 120000 - 15000'), 150000);
+  assert.equal(DoDoTaCore.evalAmountExpr('۲ * ۵۰۰۰۰'), 100000);
+  assert.equal(DoDoTaCore.evalAmountExpr('(100 + 50) / 3'), 50);
+  assert.equal(DoDoTaCore.evalAmountExpr('100 / 0'), null);
+  assert.equal(DoDoTaCore.evalAmountExpr('alert(1)'), null);
+});
+
+test('DoDoTaCore.parseQuickEntry extracts type, amount, date, category, and note', () => {
+  const snapp = DoDoTaCore.parseQuickEntry('اسنپ ۸۵ هزار دیروز', 'toman', '2026-12-16', J.addDays);
+  assert.equal(snapp.type, 'expense');
+  assert.equal(snapp.amount, 85000);
+  assert.equal(snapp.date, '2026-12-15');
+  assert.equal(snapp.categoryKey, 'transport');
+  assert.equal(snapp.note, 'اسنپ');
+
+  const sal = DoDoTaCore.parseQuickEntry('حقوق ۳۰ میلیون', 'toman', '2026-12-16', J.addDays);
+  assert.equal(sal.type, 'income');
+  assert.equal(sal.amount, 30000000);
+  assert.equal(sal.categoryKey, 'salary');
+});
+
+test('DoDoTaCore.cleanData preserves templates and goals', () => {
+  const cleaned = plain(DoDoTaCore.cleanData({
+    categories: [],
+    transactions: [],
+    templates: [{ id: 'tp1', title: 'Coffee', type: 'expense', amount: 50000, categoryId: 'c1' }],
+    goals: [{ id: 'g1', title: 'Laptop', target: 50000000, saved: 12000000, due: '2027-03-01' }],
+  }));
+  assert.equal(cleaned.templates.length, 1);
+  assert.equal(cleaned.goals[0].saved, 12000000);
+});
