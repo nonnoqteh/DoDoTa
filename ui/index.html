@@ -274,6 +274,16 @@
         <button data-v="income" data-i18n="income"></button>
         <span class="glider"></span>
       </div>
+      <div style="margin:8px 0">
+        <button type="button" class="btn soft" id="txSmsToggle" style="width:100%;justify-content:center">📩 ثبت از پیامک بانکی</button>
+        <div id="txSmsBox" style="display:none;margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)">
+          <textarea id="txSmsText" rows="3" placeholder="متن پیامک واریز یا برداشت را اینجا Paste کنید…" style="width:100%;resize:vertical;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font:inherit"></textarea>
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <button type="button" class="btn soft" id="txSmsPaste" style="flex:1">📋 چسباندن از کلیپ‌بورد</button>
+            <button type="button" class="btn primary" id="txSmsApply" style="flex:1">✨ پرکردن خودکار</button>
+          </div>
+        </div>
+      </div>
       <div class="amount-panel"><div class="amount-caption" id="txAmountCaption">مبلغ تراکنش</div><div class="amount-box">
         <input id="txAmount" inputmode="numeric" placeholder="۰" autocomplete="off" />
         <span id="txUnit" class="muted"></span>

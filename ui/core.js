@@ -43,6 +43,58 @@
     return Math.round((afterDisc + tax) * 100) / 100;
   }
 
+  function normalizeDigits(str) {
+    return String(str ?? '')
+      .replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
+      .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+  }
+
+  function parseBankSms(raw, appCurrency = 'toman') {
+    const text = normalizeDigits(raw).trim();
+    if (!text) return null;
+
+    const isIncome = /(واریز|افزایش موجودی|دریافت وجه|سود سپرده|برگشت وجه|بستانکار|deposit|credited)/i.test(text);
+    const isExpense = /(برداشت|کسر از حساب|پرداخت|خرید|انتقال وجه|کارت به کارت|کارمزد|بدهکار|withdraw|debited|purchase)/i.test(text);
+    if (!isIncome && !isExpense) return null;
+    const type = isIncome && !isExpense ? 'income' : isExpense && !isIncome ? 'expense' : (text.indexOf('واریز') >= 0 && (text.indexOf('برداشت') < 0 || text.indexOf('واریز') < text.indexOf('برداشت')) ? 'income' : 'expense');
+
+    // Match amount next to currency/keywords or signed +/- lines (e.g. "مبلغ: 1,250,000 ریال" or "+250,000" or "برداشت 500,000 تومان")
+    let amount = 0;
+    let smsUnit = null;
+    const amtPatterns = [
+      /(?:مبلغ|واریز|برداشت|پرداخت|خرید|انتقال|amount)\s*[:\-]?\s*[+\-−]?\s*([\d,٬.]+)\s*(ریال|تومان|IRR|IRT)?/i,
+      /[+\-−]\s*([\d,٬.]{3,})\s*(ریال|تومان)?/i,
+      /([\d,٬.]{3,})\s*(ریال|تومان)/i,
+    ];
+    for (const re of amtPatterns) {
+      const m = text.match(re);
+      if (m) {
+        const val = Number(m[1].replace(/[,٬]/g, ''));
+        if (Number.isFinite(val) && val > 0) {
+          amount = val;
+          smsUnit = m[2] ? (/تومان|IRT/i.test(m[2]) ? 'toman' : 'rial') : null;
+          break;
+        }
+      }
+    }
+    if (!amount) return null;
+
+    if (!smsUnit) {
+      if (/ریال|IRR/i.test(text)) smsUnit = 'rial';
+      else if (/تومان|IRT/i.test(text)) smsUnit = 'toman';
+    }
+    if (smsUnit === 'rial' && appCurrency === 'toman') amount = Math.round((amount / 10) * 100) / 100;
+    else if (smsUnit === 'toman' && appCurrency === 'rial') amount = Math.round(amount * 10 * 100) / 100;
+
+    const banks = ['ملت', 'ملی', 'صادرات', 'تجارت', 'سپه', 'پاسارگاد', 'سامان', 'پارسیان', 'کشاورزی', 'رفاه', 'بلوبانک', 'بلو', 'رسالت', 'شهر', 'آینده', 'مسکن', 'پست بانک', 'اقتصاد نوین', 'سینا'];
+    const bank = banks.find(b => text.includes(b)) || '';
+    const cardMatch = text.match(/(?:کارت|حساب|شماره)\s*[:\-]?\s*[\d*xX]*(\d{4})/);
+    const cardLast4 = cardMatch ? cardMatch[1] : '';
+    const noteParts = [bank ? `بانک ${bank}` : 'پیامک بانکی', cardLast4 ? `(${cardLast4})` : ''].filter(Boolean);
+
+    return { type, amount, smsUnit, bank, cardLast4, note: noteParts.join(' ') };
+  }
+
   function cleanData(d, defaultCats = {}, makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.categories) || !Array.isArray(d.transactions)) return null;
     const s = d.settings && typeof d.settings === 'object' ? d.settings : {};
@@ -115,6 +167,6 @@
   window.DoDoTaCore = {
     ISO_DATE, SAFE_ID, HEX, SAFE_IMG, SAFE_RECEIPT_FILE,
     isIsoCurrency, cleanLabel, cleanIcon, isValidReceipt,
-    csvCell, calcAccountBalance, calcInvoiceTotal, cleanData,
+    csvCell, calcAccountBalance, calcInvoiceTotal, cleanData, parseBankSms,
   };
 })();

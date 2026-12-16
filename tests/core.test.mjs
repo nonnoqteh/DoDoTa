@@ -153,3 +153,19 @@ test('J.parse and DoDoTaCore.cleanData reject impossible Gregorian dates like Fe
   }));
   assert.deepEqual(cleaned.transactions.map(x => x.id), ['ok']);
 });
+
+test('DoDoTaCore.parseBankSms parses Iranian bank deposit and withdrawal SMS', () => {
+  const dep = DoDoTaCore.parseBankSms('بانک ملت\nواریز مبلغ ۲,۵۰۰,۰۰۰ ریال به حساب **1234\nمانده: ۵,۰۰۰,۰۰۰ ریال', 'toman');
+  assert.equal(dep.type, 'income');
+  assert.equal(dep.amount, 250000);
+  assert.equal(dep.bank, 'ملت');
+  assert.equal(dep.cardLast4, '1234');
+
+  const wd = DoDoTaCore.parseBankSms('بلوبانک\nبرداشت 150,000 تومان\nکارت: ****9876', 'toman');
+  assert.equal(wd.type, 'expense');
+  assert.equal(wd.amount, 150000);
+  assert.equal(wd.bank, 'بلوبانک');
+  assert.equal(wd.cardLast4, '9876');
+
+  assert.equal(DoDoTaCore.parseBankSms('سلام، حالت چطوره؟', 'toman'), null);
+});

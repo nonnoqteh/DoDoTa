@@ -815,6 +815,36 @@
   });
   $('#txReceiptClear')?.addEventListener('click', () => { tm.receipt = ''; if ($('#txReceipt')) $('#txReceipt').value = ''; syncReceiptUI(); });
 
+  function applyBankSmsText(raw) {
+    const res = Core.parseBankSms(raw, state.data.settings.currency);
+    if (!res) return toast(isFa() ? 'پیامک واریز یا برداشت بانکی تشخیص داده نشد.' : 'Could not detect a bank deposit/withdrawal SMS.', { error: true });
+    setTxType(res.type);
+    amountInput.value = num(res.amount);
+    $('#txWords').textContent = amountWords(res.amount);
+    if (!$('#txNote').value.trim()) $('#txNote').value = res.note;
+    if (res.cardLast4) {
+      const acc = (state.data.accounts || []).find(a => a.name.includes(res.cardLast4));
+      if (acc && $('#txAccount')) $('#txAccount').value = acc.id;
+    }
+    $('#txSmsBox').style.display = 'none';
+    toast(isFa() ? 'اطلاعات از پیامک استخراج شد.' : 'Filled from bank SMS.');
+  }
+  $('#txSmsToggle')?.addEventListener('click', () => {
+    const box = $('#txSmsBox');
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    if (box.style.display === 'block') $('#txSmsText').focus();
+  });
+  $('#txSmsApply')?.addEventListener('click', () => applyBankSmsText($('#txSmsText').value));
+  $('#txSmsPaste')?.addEventListener('click', async () => {
+    try {
+      const txt = await navigator.clipboard.readText();
+      $('#txSmsText').value = txt;
+      applyBankSmsText(txt);
+    } catch {
+      toast(isFa() ? 'متن پیامک را دستی در کادر بالا Paste کنید.' : 'Please paste the SMS text manually above.', { error: true });
+    }
+  });
+
   function openTxModal(tx) {
     tm.editing = tx || null;
     $('#txModalTitle').textContent = t(tx ? 'tx.edit' : 'tx.new');
@@ -835,6 +865,11 @@
     $('#txContactLabel').textContent = isFa() ? 'طرف‌حساب / شخص' : 'Contact / Party';
     $('#txReceiptLabel').textContent = isFa() ? 'تصویر رسید / فیش' : 'Receipt Image';
     $('#txReceiptClear').textContent = isFa() ? 'حذف رسید' : 'Remove';
+    if ($('#txSmsToggle')) $('#txSmsToggle').textContent = isFa() ? '📩 ثبت از پیامک بانکی' : '📩 Fill from Bank SMS';
+    if ($('#txSmsPaste')) $('#txSmsPaste').textContent = isFa() ? '📋 چسباندن از کلیپ‌بورد' : '📋 Paste from Clipboard';
+    if ($('#txSmsApply')) $('#txSmsApply').textContent = isFa() ? '✨ پرکردن خودکار' : '✨ Auto-fill';
+    if ($('#txSmsText')) { $('#txSmsText').value = ''; $('#txSmsText').placeholder = isFa() ? 'متن پیامک واریز یا برداشت را اینجا Paste کنید…' : 'Paste bank deposit/withdrawal SMS here…'; }
+    if ($('#txSmsBox')) $('#txSmsBox').style.display = 'none';
     const accs = state.data.accounts || [], cons = state.data.contacts || [];
     $('#txAccount').innerHTML = `<option value="">${isFa() ? '— عمومی —' : '— General —'}</option>` + accs.map(a => `<option value="${esc(a.id)}" ${tx?.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
     $('#txContact').innerHTML = `<option value="">${isFa() ? '— بدون شخص —' : '— None —'}</option>` + cons.map(c => `<option value="${esc(c.id)}" ${tx?.contactId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
@@ -887,7 +922,7 @@
   $('#txSave').onclick = saveTx;
   $('#txDelete').onclick = () => { closeModal('#txModal'); deleteTx(tm.editing.id); };
   $('#addBtn').onclick = () => openTxModal();
-  $('#txModal').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveTx(); } });
+  $('#txModal').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target?.tagName !== 'TEXTAREA') { e.preventDefault(); saveTx(); } });
 
   // ---------- category modal ----------
   const cm = { editing: null, type: 'expense', icon: '✨', color: PALETTE[9], fromTx: false };
